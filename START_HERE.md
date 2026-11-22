@@ -1,85 +1,74 @@
-# Development setup
+# Tickets OK — Local Development Setup
 
-## Prerequisites
+This repository contains two separate React/Vite web applications and one shared Express/Mongoose backend. Use the currently approved branch and contracts; members implement backend modules before frontend work begins.
 
-- Node.js 22 or newer and npm
-- Git
-- A MongoDB Atlas development database with an application user and access configured for your current network
-- An editor such as VS Code
+## Requirements
 
-The database design is based on MongoDB collections and Mongoose schemas, not SQL tables.
+- Node.js 22 or newer, npm and Git.
+- A **development** MongoDB Atlas database, with application credentials and appropriate network access.
+- VS Code or another editor.
 
-## Install dependencies
+## Install
 
-Open the `tickets-ok` directory (the directory containing the root `package.json`) in a terminal.
+From the repository root (the folder containing `package.json`):
 
-```powershell
+```bash
 node --version
 npm --version
 npm install
 ```
 
-If this is the first dependency installation, commit the resulting `package-lock.json` after verifying it contains no secrets. Team members should use the same lockfile.
+Use the committed `package-lock.json` to keep dependency versions consistent across team members.
 
-## Set up local environment files
+## Local environment files (macOS/Linux terminal)
 
-```powershell
-Copy-Item server/.env.example server/.env
-Copy-Item apps/organizer-web/.env.example apps/organizer-web/.env
-Copy-Item apps/attendee-web/.env.example apps/attendee-web/.env
+```bash
+cp server/.env.example server/.env
+cp apps/organizer-web/.env.example apps/organizer-web/.env
+cp apps/attendee-web/.env.example apps/attendee-web/.env
 ```
 
-Edit `server/.env`:
+Edit **only local** `server/.env` to set `MONGODB_URI`, `JWT_SECRET` and any necessary development configuration. To generate a strong random JWT secret locally:
 
-- `MONGODB_URI`: your MongoDB Atlas connection string, including the database name
-- `JWT_SECRET`: a private random secret with at least 32 characters
-- `PORT`: defaults to `4000`
-- `CORS_ORIGINS`: defaults to the two local Vite URLs
-
-Generate a random secret locally:
-
-```powershell
+```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Keep `.env` files and credentials off GitHub. Each developer should have their own environment file. Never add production credentials to example configuration.
+Do not upload `.env`, secret keys, access tokens, private MongoDB URIs or production data to GitHub.
 
-## Start the development environment
+## Run the current starter
 
-After MongoDB connectivity is configured:
-
-```powershell
-npm run seed -w server
+```bash
 npm run dev
 ```
 
-Open:
+- Organizer app: `http://localhost:5173`
+- Attendee app: `http://localhost:5174`
+- Backend health: `http://localhost:4000/api/health`
 
-- `http://localhost:5173` — Organizer
-- `http://localhost:5174` — Attendee
-- `http://localhost:4000/api/health` — API health
+The starter contains M1 authentication and shared models. Other backend routers are placeholders until implemented by their owners; viewing a frontend shell does not mean the complete platform has been built.
 
-Use the seeded accounts only for local development:
+**Optional development seed** (run only against a development database):
 
-| Role | Email | Password |
-|---|---|---|
-| Organizer | `organizer@example.test` | `DemoOnly123!` |
-| Attendee | `attendee@example.test` | `DemoOnly123!` |
+```bash
+npm run seed -w server
+```
 
-Alternatively, register a new account from either application. Authentication requires a running API and a working MongoDB connection.
+The seed script uses demonstration-only credentials defined in that script. Never run it on a production database.
 
-## Checks
+## Automated checks
 
-```powershell
+```bash
 npm test
 npm run build
 ```
 
-These checks cover the current automated tests and web builds. They do not prove that Atlas connectivity, the complete booking lifecycle, or cross-module integration works. Test these separately after implementing the relevant modules.
+Current tests and builds are only starter checks. Registration/login should also be tested against MongoDB, and the final team must test concurrency, booking cancellation, mandatory manual check-in, QR bonus, event flags, AI summaries and public deployment after integration.
 
-## Next steps
+## Team development
 
-1. Verify authentication against MongoDB.
-2. Review `docs/database-schema/ERD.md` and `docs/api-contract/openapi.yaml` with the team.
-3. Import the approved files into the existing repository using [GITHUB_SETUP.md](GITHUB_SETUP.md).
-4. Start the member modules according to `docs/TEAM_START.md`.
+- Backend-first work assignments: `docs/TEAM_START.md`.
+- API definitions: `docs/api-contract/openapi.yaml` and `ENDPOINT-OWNERS.md`.
+- Database design: `docs/database-schema/ERD.md`.
+- Feature PRs target `integration`, with a reviewed final release merge into `main`.
+- Actual existing M4 branch: `feature/m4-booking`.
