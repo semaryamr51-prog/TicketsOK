@@ -1,0 +1,1089 @@
+openapi: 3.0.3
+info:
+  title: Tickets OK — Shared API Contract
+  version: 0.1.0
+  description: M1 freezes shared contracts for 5 members. Only /api/auth/* and /api/health are implemented in the
+    initial foundation. All other endpoints are contract-only until owning members implement them.
+servers:
+- url: http://localhost:4000
+tags:
+- name: M1 Auth
+  description: Implemented by member 1
+- name: M2 Organizer
+  description: Contract; implement by member 2
+- name: M3 Discovery
+  description: Contract; implement by member 3
+- name: M4 Booking
+  description: Contract; implement by member 4
+- name: M5 Feedback
+  description: Contract; implement by member 5
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Id:
+      type: string
+      pattern: ^[a-fA-F0-9]{24}$
+      example: 68ae00000000000000000001
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Invalid request data
+            details:
+              type: array
+              items:
+                type: string
+    User:
+      type: object
+      required:
+      - id
+      - fullName
+      - email
+      - role
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fullName:
+          type: string
+          example: Demo Organizer
+        email:
+          type: string
+          format: email
+          example: organizer@example.test
+        role:
+          type: string
+          enum:
+          - organizer
+          - attendee
+    RegisterInput:
+      type: object
+      required:
+      - fullName
+      - email
+      - password
+      - role
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 80
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        role:
+          type: string
+          enum:
+          - organizer
+          - attendee
+    LoginInput:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    AuthResult:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+    TicketType:
+      type: object
+      required:
+      - id
+      - eventId
+      - name
+      - pricePiasters
+      - capacity
+      - soldCount
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        eventId:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          example: General
+        pricePiasters:
+          type: integer
+          minimum: 0
+          example: 25000
+        capacity:
+          type: integer
+          minimum: 0
+          example: 80
+        soldCount:
+          type: integer
+          minimum: 0
+          example: 2
+    TicketTypeInput:
+      type: object
+      required:
+      - name
+      - pricePiasters
+      - capacity
+      properties:
+        name:
+          type: string
+          example: General
+        pricePiasters:
+          type: integer
+          minimum: 0
+          example: 25000
+        capacity:
+          type: integer
+          minimum: 0
+          example: 80
+    EventInput:
+      type: object
+      required:
+      - title
+      - description
+      - category
+      - startsAt
+      - venue
+      - imageUrl
+      properties: &id006
+        title:
+          type: string
+          example: Cairo Tech Meetup
+        description:
+          type: string
+          example: A full-day event with talks.
+        category:
+          type: string
+          example: Technology
+        startsAt:
+          type: string
+          format: date-time
+          example: '2027-02-01T18:00:00Z'
+        venue:
+          type: string
+          example: Cairo Convention Hall
+        imageUrl:
+          type: string
+          format: uri
+          example: https://example.com/event.jpg
+    Event:
+      allOf:
+      - $ref: '#/components/schemas/EventInput'
+      - type: object
+        required:
+        - id
+        - organizerId
+        - status
+        - ticketTypes
+        properties:
+          id:
+            $ref: '#/components/schemas/Id'
+          organizerId:
+            $ref: '#/components/schemas/Id'
+          status:
+            type: string
+            enum:
+            - published
+            - cancelled
+          cancelledAt:
+            type: string
+            format: date-time
+            nullable: true
+          ticketTypes:
+            type: array
+            items:
+              $ref: '#/components/schemas/TicketType'
+    BookingInput:
+      type: object
+      required:
+      - eventId
+      - ticketTypeId
+      - quantity
+      - simulatedCheckoutAccepted
+      properties:
+        eventId:
+          $ref: '#/components/schemas/Id'
+        ticketTypeId:
+          $ref: '#/components/schemas/Id'
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 20
+          example: 2
+        simulatedCheckoutAccepted:
+          type: boolean
+          enum:
+          - true
+          description: User confirmed SIMULATED checkout only. No real charge.
+    Booking:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        attendeeId:
+          $ref: '#/components/schemas/Id'
+        eventId:
+          $ref: '#/components/schemas/Id'
+        ticketTypeId:
+          $ref: '#/components/schemas/Id'
+        quantity:
+          type: integer
+        unitPricePiasters:
+          type: integer
+        totalPiasters:
+          type: integer
+        status:
+          type: string
+          enum:
+          - confirmed
+          - cancelled
+        checkoutMethod:
+          type: string
+          enum:
+          - simulated
+        tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ticket'
+    Ticket:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        bookingId:
+          $ref: '#/components/schemas/Id'
+        ticketCode:
+          type: string
+          description: Opaque cryptographically random code
+        status:
+          type: string
+          enum:
+          - issued
+          - used
+          - void
+        checkedInAt:
+          type: string
+          format: date-time
+          nullable: true
+    RatingInput:
+      type: object
+      required:
+      - score
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+    Rating:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        eventId:
+          $ref: '#/components/schemas/Id'
+        attendeeId:
+          $ref: '#/components/schemas/Id'
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+    CommentInput:
+      type: object
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          example: Great atmosphere and speakers!
+    Comment:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        eventId:
+          $ref: '#/components/schemas/Id'
+        attendeeId:
+          $ref: '#/components/schemas/Id'
+        text:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    FlagInput:
+      type: object
+      required:
+      - reportedUserId
+      - eventId
+      - direction
+      - reason
+      properties:
+        reportedUserId:
+          $ref: '#/components/schemas/Id'
+        eventId:
+          $ref: '#/components/schemas/Id'
+        bookingId:
+          $ref: '#/components/schemas/Id'
+        direction:
+          type: string
+          enum:
+          - attendee_to_organizer
+          - organizer_to_attendee
+        reason:
+          type: string
+          enum:
+          - cancelled_without_notice
+          - misrepresented_event
+          - no_show
+        details:
+          type: string
+          maxLength: 1200
+    Flag:
+      allOf:
+      - $ref: '#/components/schemas/FlagInput'
+      - type: object
+        properties:
+          id:
+            $ref: '#/components/schemas/Id'
+          reporterId:
+            $ref: '#/components/schemas/Id'
+          createdAt:
+            type: string
+            format: date-time
+    Summary:
+      type: object
+      properties:
+        eventId:
+          $ref: '#/components/schemas/Id'
+        summary:
+          type: string
+          example: Attendees liked the speakers but requested better seating.
+        commentCount:
+          type: integer
+        generatedAt:
+          type: string
+          format: date-time
+        provider:
+          type: string
+          example: configured-summary-provider
+    CheckInInput:
+      type: object
+      required:
+      - ticketCode
+      properties:
+        ticketCode:
+          type: string
+          example: TK_qkB75k-XTBVHTx1UwbeR_bGjbDQx2vbe
+    OrganizerBooking:
+      allOf:
+      - $ref: '#/components/schemas/Booking'
+      - type: object
+        properties:
+          attendee:
+            $ref: '#/components/schemas/User'
+          tickets:
+            type: array
+            items:
+              $ref: '#/components/schemas/Ticket'
+paths:
+  /api/auth/register:
+    post:
+      tags:
+      - M1 Auth
+      summary: Register as organizer or attendee (role set at registration)
+      operationId: m1_post__api_auth_register
+      x-owner: M1
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+        '400': &id001
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401': &id002
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403': &id003
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404': &id004
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409': &id005
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+  /api/auth/login:
+    post:
+      tags:
+      - M1 Auth
+      summary: Log in with email and password
+      operationId: m1_post__api_auth_login
+      x-owner: M1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+  /api/auth/me:
+    get:
+      tags:
+      - M1 Auth
+      summary: Get current authenticated user
+      operationId: m1_get__api_auth_me
+      x-owner: M1
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+  /api/health:
+    get:
+      tags:
+      - M1 Auth
+      summary: Check API process status
+      responses:
+        '200':
+          description: Basic process health
+  /api/events:
+    post:
+      tags:
+      - M2 Organizer
+      summary: Organizer creates own published event
+      operationId: m2_post__api_events
+      x-owner: M2
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      x-required-role:
+      - organizer
+    get:
+      tags:
+      - M3 Discovery
+      summary: Discover published events with optional filters
+      operationId: m3_get__api_events
+      x-owner: M3
+      responses:
+        '200':
+          description: List result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Event'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      parameters:
+      - in: query
+        name: search
+        required: false
+        description: Search title/description
+        schema:
+          type: string
+      - in: query
+        name: category
+        required: false
+        description: Exact category
+        schema:
+          type: string
+      - in: query
+        name: date
+        required: false
+        description: YYYY-MM-DD in agreed local display timezone; server converts to UTC range
+        schema:
+          type: string
+      x-required-role:
+      - public
+  /api/events/{eventId}:
+    patch:
+      tags:
+      - M2 Organizer
+      summary: Owner edits event; do not edit stock here
+      operationId: m2_patch__api_events_eventId
+      x-owner: M2
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: *id006
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - organizer:owner
+    get:
+      tags:
+      - M3 Discovery
+      summary: Open event details including ticket types
+      operationId: m3_get__api_events_eventId
+      x-owner: M3
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - public
+  /api/events/{eventId}/cancel:
+    patch:
+      tags:
+      - M2 Organizer
+      summary: Owner cancels event; coordinate ticket invalidation with M4
+      operationId: m2_patch__api_events_eventId_cancel
+      x-owner: M2
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - organizer:owner
+  /api/events/{eventId}/ticket-types:
+    post:
+      tags:
+      - M2 Organizer
+      summary: Owner creates name/price/capacity for ticket type
+      operationId: m2_post__api_events_eventId_ticket_types
+      x-owner: M2
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketType'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketTypeInput'
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - organizer:owner
+  /api/organizer/events:
+    get:
+      tags:
+      - M2 Organizer
+      summary: List only organizer-owned events
+      operationId: m2_get__api_organizer_events
+      x-owner: M2
+      responses:
+        '200':
+          description: List result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Event'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      x-required-role:
+      - organizer
+  /api/bookings:
+    post:
+      tags:
+      - M4 Booking
+      summary: Attendee reserves stock and confirms simulated checkout atomically
+      operationId: m4_post__api_bookings
+      x-owner: M4
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInput'
+      x-required-role:
+      - attendee
+  /api/bookings/my:
+    get:
+      tags:
+      - M4 Booking
+      summary: List current attendee bookings
+      operationId: m4_get__api_bookings_my
+      x-owner: M4
+      responses:
+        '200':
+          description: List result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Booking'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      x-required-role:
+      - attendee
+  /api/bookings/{bookingId}/cancel:
+    patch:
+      tags:
+      - M4 Booking
+      summary: Cancel own confirmed booking; restore stock once
+      operationId: m4_patch__api_bookings_bookingId_cancel
+      x-owner: M4
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: bookingId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - attendee:owner
+  /api/tickets/check-in:
+    post:
+      tags:
+      - M4 Booking
+      summary: Organizer scans ticket for own event; one-time use
+      operationId: m4_post__api_tickets_check_in
+      x-owner: M4
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInInput'
+      x-required-role:
+      - organizer:event-owner
+  /api/organizer/events/{eventId}/bookings:
+    get:
+      tags:
+      - M4 Booking
+      summary: Organizer sees attendee and booking/check-in states for own event
+      operationId: m4_get__api_organizer_events_eventId_bookings
+      x-owner: M4
+      responses:
+        '200':
+          description: List result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrganizerBooking'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - organizer:event-owner
+  /api/events/{eventId}/ratings:
+    post:
+      tags:
+      - M5 Feedback
+      summary: Attendee rates event (one rating per attendee/event)
+      operationId: m5_post__api_events_eventId_ratings
+      x-owner: M5
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rating'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingInput'
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - attendee
+    get:
+      tags:
+      - M5 Feedback
+      summary: Read published event ratings
+      operationId: m5_get__api_events_eventId_ratings
+      x-owner: M5
+      responses:
+        '200':
+          description: List result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Rating'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - public
+  /api/events/{eventId}/comments:
+    get:
+      tags:
+      - M5 Feedback
+      summary: List comments for event
+      operationId: m5_get__api_events_eventId_comments
+      x-owner: M5
+      responses:
+        '200':
+          description: List result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Comment'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - public
+    post:
+      tags:
+      - M5 Feedback
+      summary: Attendee posts comment for event
+      operationId: m5_post__api_events_eventId_comments
+      x-owner: M5
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - attendee
+  /api/flags:
+    post:
+      tags:
+      - M5 Feedback
+      summary: File valid organizer or attendee report with evidence
+      operationId: m5_post__api_flags
+      x-owner: M5
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flag'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlagInput'
+      x-required-role:
+      - organizer|attendee
+  /api/events/{eventId}/comments/summary:
+    get:
+      tags:
+      - M5 Feedback
+      summary: Generate a summary of comments for the selected event
+      operationId: m5_get__api_events_eventId_comments_summary
+      x-owner: M5
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '404': *id004
+        '409': *id005
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      x-required-role:
+      - attendee
