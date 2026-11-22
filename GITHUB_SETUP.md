@@ -1,83 +1,68 @@
-# Add this project to an existing GitHub repository
+# Tickets OK — GitHub Branch and Pull Request Workflow
 
-The GitHub repository and five feature branches already exist. **Do not re-create branches or force-push.** Keep all current commits and member work intact.
+The Tickets OK repository already exists at `https://github.com/semaryamr51-prog/TicketsOK`. The initial shared foundation and the separate Organizer/Attendee applications are part of that repository. **Do not recreate the repository, overwrite the existing history or force-push.**
 
-## 1. Inspect the existing repository
+## Existing branches
 
-Copy its HTTPS URL from GitHub and clone it into a new folder:
+| Member / purpose | Branch |
+|---|---|
+| M1 shared foundation | `feature/m1-foundation` |
+| M2 organizer and QR | `feature/m2-organizer` |
+| M3 attendee discovery and booking UI | `feature/m3-attendee` |
+| M4 booking/check-in backend | `feature/m4-booking` |
+| M5 feedback and AI | `feature/m5-feedback-ai` |
+| Reviewed cross-module merge | `integration` |
+| Approved release baseline | `main` |
 
-```powershell
-git clone https://github.com/OWNER/REPOSITORY.git
-cd REPOSITORY
+The actual M4 branch on GitHub is `feature/m4-booking`; keep that name even though historical project plans used another variation. Ownership is determined by the agreed team plan, not by the branch label.
+
+## Before starting work
+
+From the existing local clone, inspect the branch and worktree:
+
+```bash
+git status
 git fetch origin
 git branch -a
+```
+
+Do not change branches with unreviewed local changes unless Git confirms it can preserve them safely. Never use `git reset --hard` or `git restore` to solve a branch issue without first safeguarding changes.
+
+## Work on your own feature branch
+
+For M1, for example:
+
+```bash
+git switch feature/m1-foundation
+# Edit only approved M1 documentation or module files.
 git status
-```
-
-Replace `OWNER` and `REPOSITORY` with your real values. Confirm the default branch (`main` in the commands below) and inspect existing files before copying anything.
-
-If `main` already contains team work, do not overwrite it. Coordinate changes through a reviewed pull request.
-
-## 2. Create an import branch from the current main
-
-```powershell
-git switch main
-git pull --ff-only origin main
-git switch -c chore/shared-setup
-```
-
-If `chore/shared-setup` already exists locally, choose another new import branch name; do not reset an existing branch.
-
-## 3. Copy the project files
-
-Copy **the contents** of `tickets-ok` from this ZIP into the cloned repository folder. The root `package.json`, `apps/`, `server/` and `docs/` should be at the repository root.
-
-Do not copy a `.git` folder into the existing clone. Do not blindly overwrite a file another teammate edited. Compare existing files and merge changes as needed.
-
-## 4. Review and validate
-
-```powershell
-npm install
-npm test
-npm run build
-git status
-git diff --stat
-git diff --check
-```
-
-Review changed and deleted files. Check that `.env`, API keys, access tokens, and connection strings are NOT staged. The initial installation should generate `package-lock.json` if it is missing; include that lockfile in the pull request.
-
-## 5. Push the import branch and open a pull request
-
-```powershell
-git add .
+git add docs/api-contract/ docs/database-schema/ERD.md docs/TEAM_START.md
 git diff --cached --stat
-git commit -m "chore: add shared MongoDB and API setup"
-git push -u origin chore/shared-setup
+git commit -m "docs: synchronize shared contracts and module ownership"
+git push origin feature/m1-foundation
 ```
 
-On GitHub, create a pull request from `chore/shared-setup` into `main`. Ask at least one teammate to review and verify that existing work remains intact. Merge only after the automated checks pass.
+Choose the actual paths you changed for each commit. Review `git diff --cached` before committing, and never stage local `.env` files or secret material.
 
-## 6. Update the existing five member branches
+## Pull requests and integration
 
-Each member updates their **own** branch after the approved import is merged to `main`:
+- Open feature PRs with **base = `integration`** and **compare = the member's feature branch**.
+- Describe changed APIs, affected modules, tests and any contract differences. Ask another team member to review before merging.
+- M1 coordinates shared-model and API-contract updates. Resolve incompatible changes with the affected owners before integration.
+- Complete and test all members' backend modules first. Then build and integrate Phase 2 frontend modules.
+- After full end-to-end QA and documentation review, the team merges the approved `integration` release into `main` and M1 coordinates deployment.
 
-```powershell
+## Synchronize local branches after an approved merge
+
+```bash
 git fetch origin
-git switch feature/m2-organizer
-git merge origin/main
-git push origin feature/m2-organizer
+# On a clean working tree:
+git switch integration
+git pull --ff-only origin integration
 ```
 
-Replace `feature/m2-organizer` with the member's actual existing branch name. If conflicts appear, resolve them together with the relevant file owner; do not force-push or discard member commits.
+For personal feature branches, coordinate bringing in the updated baseline with teammates; do not automatically rewrite other members' history. Do not remove the feature branches while team development is active.
 
-If the team uses an `integration` branch, merge the updated `main` baseline into it as well, preferably through a pull request. Regular feature work should target `integration`, not `main`.
+## Security and deliverables
 
-## 7. Repository checks
-
-- Add the teammates as collaborators with the minimum permissions needed.
-- Protect `main` and require pull-request reviews and successful CI checks.
-- Keep credentials in local `.env` files or configured deployment secrets; never commit them.
-- Confirm each member can clone the repository, install dependencies, and read the API and model contracts.
-
-The exact repository URL and existing branch names must come from your GitHub repository, not from a sample in this document.
+Keep secrets out of commits. Maintain the GitHub codebase, database schema diagram, documented APIs and truthful contribution history required by the course. Each member must be able to explain the code they submitted.
