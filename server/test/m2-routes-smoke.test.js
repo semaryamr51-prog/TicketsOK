@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from '../src/app.js';
 
-// فحص سريع من غير داتابيز: كل راوت M2 لازم يرفض الطلب من غير توكن (401) — يعني الراوتات متسجلة ومحمية
 const ID = '68ae00000000000000000011';
 const routes = [
   ['POST', '/api/events'],
@@ -15,7 +14,7 @@ const routes = [
   ['POST', '/api/qr/resolve'],
 ];
 
-test('راوتات M2 كلها محمية بـ 401 من غير توكن', async () => {
+test('all M2 routes require authentication', async () => {
   const server = app.listen(0);
   const { port } = server.address();
   try {

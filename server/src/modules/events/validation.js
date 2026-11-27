@@ -1,4 +1,3 @@
-// تحقق من مدخلات M2 (الأحداث وأنواع التذاكر) — بيرجع { issues, value } وvalue فيه الحقول المسموحة بس
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 export const isObjectId = (v) => typeof v === 'string' && OBJECT_ID.test(v);
 

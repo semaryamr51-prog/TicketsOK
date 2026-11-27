@@ -1,4 +1,3 @@
-// تحويل مستندات Mongoose لشكل الـ API المتفق عليه في openapi.yaml
 export const serializeTicketType = (t) => ({
   id: String(t._id),
   eventId: String(t.eventId),
@@ -6,7 +5,7 @@ export const serializeTicketType = (t) => ({
   pricePiasters: t.pricePiasters,
   capacity: t.capacity,
   soldCount: t.soldCount,
-  available: Math.max(0, t.capacity - t.soldCount), // معلومة للعرض بس؛ M4 هو اللي بيقرر وقت الحجز
+  available: Math.max(0, t.capacity - t.soldCount),
 });
 
 export const serializeEvent = (e, ticketTypes = []) => ({
