@@ -125,25 +125,23 @@ export const createBooking = asyncHandler(async (req, res) => {
   }
 
   res.status(201).json({
-    booking: {
-      id: String(result.booking._id),
-      attendeeId: String(result.booking.attendeeId),
-      eventId: String(result.booking.eventId),
-      ticketTypeId: String(result.booking.ticketTypeId),
-      quantity: result.booking.quantity,
-      unitPricePiasters: result.booking.unitPricePiasters,
-      totalPiasters: result.booking.totalPiasters,
-      status: result.booking.status,
-      checkoutMethod: result.booking.checkoutMethod,
-      tickets: result.tickets.map((ticket) => ({
-        id: String(ticket._id),
-        bookingId: String(ticket.bookingId),
-        ticketCode: ticket.ticketCode,
-        status: ticket.status,
-        checkedInAt: ticket.checkedInAt
-      }))
-    }
-  });
+  id: String(result.booking._id),
+  attendeeId: String(result.booking.attendeeId),
+  eventId: String(result.booking.eventId),
+  ticketTypeId: String(result.booking.ticketTypeId),
+  quantity: result.booking.quantity,
+  unitPricePiasters: result.booking.unitPricePiasters,
+  totalPiasters: result.booking.totalPiasters,
+  status: result.booking.status,
+  checkoutMethod: result.booking.checkoutMethod,
+  tickets: result.tickets.map((ticket) => ({
+    id: String(ticket._id),
+    bookingId: String(ticket.bookingId),
+    ticketCode: ticket.ticketCode,
+    status: ticket.status,
+    checkedInAt: ticket.checkedInAt
+  }))
+});
 });
 // ==========================================
 // GET MY BOOKINGS
