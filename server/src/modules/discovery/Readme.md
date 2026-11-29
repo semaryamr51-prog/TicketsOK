@@ -1,4 +1,3 @@
-```markdown
 # Event Discovery – Member 3 (M3) (`feature/m3-attendee`)
 Read-only backend module that lets attendees browse, filter and view published events together with their ticket types.
 
@@ -20,12 +19,13 @@ Read-only backend module that lets attendees browse, filter and view published e
 server/
 ├── src/modules/discovery/
 │   ├── index.js        # Re-exports discoveryRouter for app.js
-│   ├── router.js       # Defines the two GET routes (uploaded as routes.js; index.js and the test import ./router.js)
+│   ├── router.js       # Defines the two GET routes
 │   ├── controller.js   # Express handlers: validate input, call service, send JSON or 404
 │   ├── service.js      # MongoDB queries + Event/TicketType -> DTO mapping
-│   └── validation.js   # Parses/validates eventId and list query params
+│   ├── validation.js   # Parses/validates eventId and list query params
+│   └── README.md       # This file
 └── test/
-    └── test.js         # Integration tests for both endpoints (node:test + real MongoDB)
+    └── discovery.test.js  # Integration tests for both endpoints (node:test + real MongoDB)
 ```
 
 ## 3. API Endpoints / Component Props Contract
@@ -107,7 +107,7 @@ Error bodies use `{ "error": { "code": "...", ... } }`; the full envelope is bui
 | `NODE_ENV` | Must be `test` or the suite refuses to run |
 | `MONGODB_URI_TEST` | Test database URI (default `mongodb://127.0.0.1:27017/tickets_ok_test`) |
 
-Needs a running MongoDB. Run from the `server/` folder:
+Needs a running MongoDB. `npm test` runs `node --test test/*.test.js`, so `test/discovery.test.js` is picked up automatically. Run from the `server/` folder:
 
 ```bash
 # macOS / Linux / Git Bash
@@ -122,4 +122,3 @@ $env:NODE_ENV="test"; $env:MONGODB_URI_TEST="mongodb://127.0.0.1:27017/tickets_o
 - Refuses to run unless `NODE_ENV=test`.
 - Refuses to run unless the database name is `tickets_ok_test` or ends with `_test` / `-test`.
 - Cleanup deletes only the events (and their ticket types) created by the suite's own `organizerId`.
-```
