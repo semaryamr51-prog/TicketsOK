@@ -4,6 +4,23 @@ export const isObjectId = (v) => typeof v === 'string' && OBJECT_ID.test(v);
 export const EVENT_KEYS = ['title', 'description', 'category', 'startsAt', 'venue', 'imageUrl'];
 export const TICKET_TYPE_KEYS = ['name', 'pricePiasters', 'capacity'];
 
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+function parseStrictDateTime(text) {
+  const match = DATE_TIME.exec(text);
+  if (!match) return null;
+  const [, y, mo, d, h, mi, sec = '0', zone] = match;
+  const year = Number(y);
+  const month = Number(mo);
+  const day = Number(d);
+  if (month < 1 || month > 12 || Number(h) > 23 || Number(mi) > 59 || Number(sec) > 59) return null;
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) return null;
+  if (zone !== 'Z' && (Number(zone.slice(1, 3)) > 23 || Number(zone.slice(4, 6)) > 59)) return null;
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 const TEXT_LIMITS = { title: 140, description: 5000, category: 60, venue: 240 };
 const MAX_PRICE_PIASTERS = 100_000_000;
 const MAX_CAPACITY = 100_000;
@@ -42,8 +59,8 @@ export function validateEventInput(body, { partial = false, now = new Date() } =
       if (text.length > TEXT_LIMITS[key]) issues.push(`${key} must be at most ${TEXT_LIMITS[key]} characters`);
       else value[key] = text;
     } else if (key === 'startsAt') {
-      const date = new Date(text);
-      if (!/^\d{4}-\d{2}-\d{2}T/.test(text) || Number.isNaN(date.getTime())) issues.push('startsAt must be an ISO 8601 date-time');
+      const date = parseStrictDateTime(text);
+      if (!date) issues.push('startsAt must be a valid ISO 8601 date-time with an explicit UTC offset or Z');
       else if (date <= now) issues.push('startsAt must be in the future');
       else value.startsAt = date;
     } else if (key === 'imageUrl') {
@@ -75,7 +92,7 @@ export function validateTicketTypeInput(body, { partial = false } = {}) {
       if (!Number.isSafeInteger(raw) || raw < 0 || raw > MAX_PRICE_PIASTERS) issues.push(`pricePiasters must be a whole number between 0 and ${MAX_PRICE_PIASTERS}`);
       else value.pricePiasters = raw;
     } else if (key === 'capacity') {
-      if (!Number.isSafeInteger(raw) || raw < 1 || raw > MAX_CAPACITY) issues.push(`capacity must be a whole number between 1 and ${MAX_CAPACITY}`);
+      if (!Number.isSafeInteger(raw) || raw < 0 || raw > MAX_CAPACITY) issues.push(`capacity must be a whole number between 0 and ${MAX_CAPACITY}`);
       else value.capacity = raw;
     }
   }
