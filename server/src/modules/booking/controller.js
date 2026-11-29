@@ -116,8 +116,7 @@ export const createBooking = asyncHandler(async (req, res) => {
         })
       );
 
-      const tickets = await Ticket.create(ticketData, { session });
-
+const tickets = await Ticket.insertMany(ticketData, { session });
       result = { booking, tickets };
     });
   } finally {
