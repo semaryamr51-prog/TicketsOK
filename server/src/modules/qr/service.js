@@ -3,7 +3,7 @@ import { config } from '../../config/env.js';
 import { AppError } from '../../shared/errors.js';
 
 export const QR_VERSION = 'TKOK1';
-const CODE_PATTERN = /^TK_[A-Za-z0-9_-]{10,128}$/;
+const CODE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 const MAX_PAYLOAD_LENGTH = 300;
 
 function deriveKey(secret) {

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { createQrPayload, verifyQrPayload } from '../src/modules/qr/service.js';
 
 const secret = 'unit-test-secret-unit-test-secret-1234';
@@ -37,4 +38,23 @@ test('non-string input is rejected', () => {
 test('invalid ticket code format is rejected at generation', () => {
   assert.throws(() => createQrPayload('abc', { secret }), (e) => e.code === 'INVALID_TICKET_CODE');
   assert.throws(() => createQrPayload('TK_a.b.c_long_enough', { secret }), (e) => e.code === 'INVALID_TICKET_CODE');
+  assert.throws(() => createQrPayload('a'.repeat(129), { secret }), (e) => e.code === 'INVALID_TICKET_CODE');
+  assert.throws(() => createQrPayload('has space in the code 123', { secret }), (e) => e.code === 'INVALID_TICKET_CODE');
+});
+test('accepts the 48-character hexadecimal codes issued by M4', () => {
+  const m4Code = '46ee7e2ac86fc2adaac944cf2813bad01934b774af3215b5';
+  assert.equal(m4Code.length, 48);
+  const payload = createQrPayload(m4Code, { secret });
+  assert.equal(payload.split('.').length, 3);
+  assert.equal(verifyQrPayload(payload, { secret }), m4Code);
+});
+test('a code generated with randomBytes(24) hex round trips', () => {
+  const code = randomBytes(24).toString('hex');
+  assert.equal(verifyQrPayload(createQrPayload(code, { secret }), { secret }), code);
+});
+test('a forged signature on an M4 style code is rejected', () => {
+  const m4Code = '46ee7e2ac86fc2adaac944cf2813bad01934b774af3215b5';
+  const [v, c, s] = createQrPayload(m4Code, { secret }).split('.');
+  assert.throws(() => verifyQrPayload(`${v}.${c}.${s.slice(0, -1)}A`, { secret }), (e) => e.code === 'INVALID_QR');
+  assert.throws(() => verifyQrPayload(`${v}.${m4Code.replace(/.$/, '0')}.${s}`, { secret }), (e) => e.code === 'INVALID_QR');
 });

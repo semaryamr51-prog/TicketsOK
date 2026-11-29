@@ -21,6 +21,28 @@ test('rejects past dates and bad date formats', () => {
   assert.ok(validateEventInput({ ...validEvent, startsAt: '2020-01-01T10:00:00Z' }, { now }).issues.length);
   assert.ok(validateEventInput({ ...validEvent, startsAt: 'tomorrow' }, { now }).issues.length);
 });
+test('rejects impossible calendar dates', () => {
+  for (const startsAt of ['2028-02-30T18:00:00Z', '2027-02-29T18:00:00Z', '2028-04-31T18:00:00Z', '2028-13-01T18:00:00Z', '2028-00-10T18:00:00Z', '2028-02-01T24:00:00Z', '2028-02-01T18:60:00Z', '2028-02-01T18:00:60Z']) {
+    assert.ok(validateEventInput({ ...validEvent, startsAt }, { now }).issues.length, startsAt);
+  }
+});
+test('requires an explicit UTC offset or Z', () => {
+  for (const startsAt of ['2028-02-01T18:00:00', '2028-02-01T18:00', '2028-02-01', '2028-02-01T18:00:00+2', '2028-02-01T18:00:00+25:00', '2028-02-01T18:00:00+02:75']) {
+    assert.ok(validateEventInput({ ...validEvent, startsAt }, { now }).issues.length, startsAt);
+  }
+});
+test('accepts valid dates with Z, offsets, fractions and leap day', () => {
+  for (const startsAt of ['2028-02-29T18:00:00Z', '2028-02-01T18:00Z', '2028-02-01T18:00:00+02:00', '2028-02-01T18:00:00-05:30', '2028-02-01T18:00:00.500Z']) {
+    const { issues, value } = validateEventInput({ ...validEvent, startsAt }, { now });
+    assert.deepEqual(issues, [], startsAt);
+    assert.ok(value.startsAt instanceof Date);
+  }
+});
+test('the same date rules apply to event edits', () => {
+  assert.ok(validateEventInput({ startsAt: '2028-02-30T18:00:00Z' }, { partial: true, now }).issues.length);
+  assert.ok(validateEventInput({ startsAt: '2028-02-01T18:00:00' }, { partial: true, now }).issues.length);
+  assert.deepEqual(validateEventInput({ startsAt: '2028-02-01T18:00:00Z' }, { partial: true, now }).issues, []);
+});
 test('imageUrl must be http or https', () => {
   assert.ok(validateEventInput({ ...validEvent, imageUrl: 'javascript:alert(1)' }, { now }).issues.length);
   assert.ok(validateEventInput({ ...validEvent, imageUrl: 'not a url' }, { now }).issues.length);
@@ -43,12 +65,19 @@ test('accepts a valid ticket type', () => {
   assert.deepEqual(validateTicketTypeInput({ name: 'General', pricePiasters: 25000, capacity: 80 }).issues, []);
   assert.deepEqual(validateTicketTypeInput({ name: 'Free', pricePiasters: 0, capacity: 1 }).issues, []);
 });
-test('rejects negative or fractional prices and zero or fractional capacity', () => {
+test('rejects negative or fractional prices and invalid capacity', () => {
   assert.ok(validateTicketTypeInput({ name: 'x', pricePiasters: -1, capacity: 5 }).issues.length);
   assert.ok(validateTicketTypeInput({ name: 'x', pricePiasters: 10.5, capacity: 5 }).issues.length);
-  assert.ok(validateTicketTypeInput({ name: 'x', pricePiasters: 10, capacity: 0 }).issues.length);
+  assert.ok(validateTicketTypeInput({ name: 'x', pricePiasters: 10, capacity: -1 }).issues.length);
   assert.ok(validateTicketTypeInput({ name: 'x', pricePiasters: 10, capacity: 2.5 }).issues.length);
+  assert.ok(validateTicketTypeInput({ name: 'x', pricePiasters: 10, capacity: 100001 }).issues.length);
   assert.ok(validateTicketTypeInput({ name: 'x', pricePiasters: '10', capacity: 5 }).issues.length);
+});
+test('accepts zero capacity on create and update', () => {
+  assert.deepEqual(validateTicketTypeInput({ name: 'Sold out', pricePiasters: 10, capacity: 0 }).issues, []);
+  const { issues, value } = validateTicketTypeInput({ capacity: 0 }, { partial: true });
+  assert.deepEqual(issues, []);
+  assert.deepEqual(value, { capacity: 0 });
 });
 test('partial update with capacity only', () => {
   const { issues, value } = validateTicketTypeInput({ capacity: 120 }, { partial: true });
