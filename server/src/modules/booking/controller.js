@@ -10,6 +10,28 @@ import { TicketType } from '../../models/TicketType.js';
 import { AppError, asyncHandler } from '../../shared/errors.js';
 
 // ==========================================
+// EVENT FENCE
+// ==========================================
+// A booking or check-in must never commit on an event cancelled while the
+// transaction was running. Writing the event row inside the transaction forces
+// a write conflict against the organizer's conditional cancel.
+async function fencePublishedEvent(event, session) {
+  const { matchedCount } = await Event.updateOne(
+    { _id: event._id, status: 'published' },
+    { $set: { updatedAt: new Date() } },
+    { session }
+  );
+
+  if (matchedCount !== 1) {
+    throw new AppError(
+      409,
+      'EVENT_NOT_AVAILABLE',
+      'Event is not available'
+    );
+  }
+}
+
+// ==========================================
 // CREATE BOOKING
 // ==========================================
 
@@ -28,13 +50,7 @@ export const createBooking = asyncHandler(async (req, res) => {
         throw new AppError(404, 'EVENT_NOT_FOUND', 'Event not found');
       }
 
-      if (event.status !== 'published') {
-        throw new AppError(
-          409,
-          'EVENT_NOT_AVAILABLE',
-          'Event is not available'
-        );
-      }
+      await fencePublishedEvent(event, session);
 
       // 2. Claim inventory atomically.
       const ticketType = await TicketType.findOneAndUpdate(
@@ -487,13 +503,7 @@ export const checkInTicket = asyncHandler(async (req, res) => {
         );
       }
 
-      if (event.status !== 'published') {
-        throw new AppError(
-          409,
-          'EVENT_NOT_AVAILABLE',
-          'Check-in is only allowed for published events'
-        );
-      }
+      await fencePublishedEvent(event, session);
 
       // 4. Atomically change ticket from issued to used.
       const checkedInAt = new Date();
