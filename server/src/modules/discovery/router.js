@@ -1,4 +1,8 @@
-import { Router } from 'express';
-// TODO: Owned by M3. Implement documented APIs in docs/api-contract/openapi.yaml.
-// Use shared models and middleware; do NOT redefine shared database schemas.
+import { Router } from "express";
+import { getEvent, getEvents } from "./controller.js";
+
 export const discoveryRouter = Router();
+
+// Public, read-only. app.js mounts this at /api.
+discoveryRouter.get("/events", getEvents);
+discoveryRouter.get("/events/:eventId", getEvent);

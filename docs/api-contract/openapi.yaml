@@ -2,25 +2,24 @@ openapi: 3.0.3
 info:
   title: Tickets OK — Shared API Contract
   version: 0.2.0
-  description: Team API contract for the two separate Tickets OK applications. The starter implements
-    M1 authentication and /api/health; M2-M5 operations remain planned until their owners implement them.
-    Backend-first development. M2 owns QR generation/display/scanning and decoding of M4-issued opaque
-    ticket references; no separate QR check-in endpoint is needed. Manual check-in is required, QR check-in
-    is the selected bonus; both call M4 POST /api/tickets/check-in with ticketCode. Status values and
-    field names match the existing Mongoose schemas.
+  description: Shared API contract for the two separate Tickets OK applications. M2 owns QR
+    generation/display/scanning and decoding of M4-issued opaque ticket references; no separate QR
+    check-in endpoint is needed. Manual check-in is required, QR check-in is the selected bonus;
+    both call M4 POST /api/tickets/check-in with ticketCode. Status values and field names match the
+    existing Mongoose schemas.
 servers:
 - url: http://localhost:4000
 tags:
 - name: M1 Auth
-  description: 'M1: shared authentication (present in starter)'
+  description: 'M1: shared authentication'
 - name: M2 Organizer
-  description: 'M2: events and ticket types; QR adapter is M2-owned (planned)'
+  description: 'M2: events, ticket types and QR adapter'
 - name: M3 Discovery
-  description: 'M3: event listing and filtering (planned)'
+  description: 'M3: event listing and filtering'
 - name: M4 Booking
-  description: 'M4: bookings, inventory, ticket issuance and authoritative check-in; no QR frontend (planned)'
+  description: 'M4: bookings, inventory, ticket issuance and authoritative check-in'
 - name: M5 Feedback
-  description: 'M5: ratings, comments, organizer/attendee flags and AI comments summary (planned)'
+  description: 'M5: ratings, comments, flags and comment summaries'
 components:
   securitySchemes:
     bearerAuth:
@@ -87,6 +86,7 @@ components:
           type: string
           minLength: 2
           maxLength: 80
+          description: Trimmed full name, 2-80 characters.
         email:
           type: string
           format: email
@@ -110,6 +110,7 @@ components:
           format: email
         password:
           type: string
+          minLength: 1
     AuthResult:
       type: object
       properties:
@@ -151,6 +152,10 @@ components:
           example: 2
           description: Live allocated quantity (confirmed and not individually cancelled), updated with
             concurrency-safe operations by M4.
+        available:
+          type: integer
+          minimum: 0
+          description: Remaining capacity; cancelled event status still prevents booking and check-in.
     TicketTypeInput:
       type: object
       required:
@@ -161,16 +166,22 @@ components:
         name:
           type: string
           example: General
+          minLength: 1
+          maxLength: 80
+          description: Trimmed, nonempty ticket-type name.
         pricePiasters:
           type: integer
           minimum: 0
           example: 25000
+          maximum: 100000000
         capacity:
           type: integer
           minimum: 0
           example: 80
           description: Must not be decreased below live allocated tickets; coordinate edits with simultaneous
             booking operations.
+          maximum: 100000
+      additionalProperties: false
     EventInput:
       type: object
       required:
@@ -184,25 +195,41 @@ components:
         title:
           type: string
           example: Cairo Tech Meetup
+          minLength: 1
+          maxLength: 140
+          description: Trimmed, nonempty text.
         description:
           type: string
           example: A full-day event with talks.
+          minLength: 1
+          maxLength: 5000
+          description: Trimmed, nonempty text.
         category:
           type: string
           example: Technology
+          minLength: 1
+          maxLength: 60
+          description: Trimmed, nonempty text.
         startsAt:
           type: string
-          format: date-time
-          example: '2027-02-01T18:00:00Z'
-          description: UTC event start. Existing model has no endsAt; no-show grace threshold is an implementation
-            decision.
+          example: 2027-02-01T18:00:00Z
+          description: ISO 8601 timestamp with an explicit UTC offset or Z; seconds are optional. Create and
+            edit requests must specify a future instant. No-show eligibility begins at this instant.
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$
         venue:
           type: string
           example: Cairo Convention Hall
+          minLength: 1
+          maxLength: 240
+          description: Trimmed, nonempty text.
         imageUrl:
           type: string
           format: uri
           example: https://example.com/event.jpg
+          minLength: 1
+          maxLength: 2048
+          pattern: ^https?://
+          description: Valid HTTP or HTTPS URL.
     Event:
       allOf:
       - $ref: '#/components/schemas/EventInput'
@@ -222,8 +249,8 @@ components:
             enum:
             - published
             - cancelled
-            description: 'Canonical current Event model values: published or cancelled; a cancelled event
-              is not bookable/check-in eligible.'
+            description: 'Canonical current Event model values: published or cancelled; a cancelled event is not
+              bookable/check-in eligible.'
           cancelledAt:
             type: string
             format: date-time
@@ -249,8 +276,8 @@ components:
           minimum: 1
           maximum: 20
           example: 2
-          description: One ticket type per booking; whole-number quantity; one unique Ticket is issued
-            for each unit.
+          description: One ticket type per booking; whole-number quantity; one unique Ticket is issued for
+            each unit.
         simulatedCheckoutAccepted:
           type: boolean
           enum:
@@ -260,13 +287,13 @@ components:
       type: object
       properties:
         id:
-          $ref: '#/components/schemas/Id'
+          $ref: "#/components/schemas/Id"
         attendeeId:
-          $ref: '#/components/schemas/Id'
+          $ref: "#/components/schemas/Id"
         eventId:
-          $ref: '#/components/schemas/Id'
+          $ref: "#/components/schemas/Id"
         ticketTypeId:
-          $ref: '#/components/schemas/Id'
+          $ref: "#/components/schemas/Id"
         quantity:
           type: integer
         unitPricePiasters:
@@ -287,7 +314,11 @@ components:
         tickets:
           type: array
           items:
-            $ref: '#/components/schemas/Ticket'
+            $ref: "#/components/schemas/Ticket"
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
     Ticket:
       type: object
       properties:
@@ -320,6 +351,7 @@ components:
           minimum: 1
           maximum: 5
           example: 5
+      additionalProperties: false
     Rating:
       type: object
       properties:
@@ -333,6 +365,9 @@ components:
           type: integer
           minimum: 1
           maximum: 5
+        createdAt:
+          type: string
+          format: date-time
     CommentInput:
       type: object
       required:
@@ -342,6 +377,9 @@ components:
           type: string
           maxLength: 2000
           example: Great atmosphere and speakers!
+          minLength: 1
+          description: Trimmed text must contain 1-2000 characters.
+      additionalProperties: false
     Comment:
       type: object
       properties:
@@ -365,11 +403,11 @@ components:
       - reason
       properties:
         reportedUserId:
-          $ref: '#/components/schemas/Id'
+          $ref: "#/components/schemas/Id"
         eventId:
-          $ref: '#/components/schemas/Id'
+          $ref: "#/components/schemas/Id"
         bookingId:
-          $ref: '#/components/schemas/Id'
+          $ref: "#/components/schemas/NullableId"
         direction:
           type: string
           enum:
@@ -384,9 +422,11 @@ components:
         details:
           type: string
           maxLength: 1200
-      description: Reason and direction must be consistent. Attendee allegations are recorded, not treated
-        as confirmed facts. For no_show, M5 checks the uncancelled event and all non-cancelled bookings
-        of the attendee for this event, after agreed completion/grace threshold.
+      description: Attendee reports require a nonempty explanation; organizer no-show explanations are optional and default to an empty string. Reason and direction must be consistent. Attendee allegations are recorded, not treated
+        as confirmed facts. For no_show, M5 checks the uncancelled event and all non-cancelled
+        bookings of the attendee for this event, once the event has started. A supplied booking must
+        belong to the reporter and event for attendee reports, or the reported attendee and event
+        for no-show reports.
     Flag:
       allOf:
       - $ref: '#/components/schemas/FlagInput'
@@ -414,9 +454,11 @@ components:
           format: date-time
         provider:
           type: string
-          example: configured-summary-provider
-      description: Summarizes only comments linked to the selected event; zero comments and provider failure
-        are handled without fabricated content.
+          example: configured-model
+      description: Summarizes only comments linked to the selected event. Zero comments returns an empty
+        summary and provider none without calling a provider. Missing configuration or input
+        exceeding 100000 serialized characters returns 503; provider failures return 502. Provider
+        identifies the model.
     CheckInInput:
       type: object
       required:
@@ -427,8 +469,8 @@ components:
           example: TK_qkB75k-XTBVHTx1UwbeR_bGjbDQx2vbe
           description: M4-issued unique opaque ticket code; manual UI selects it from an authorized booking
             list, M2 QR adapter decodes it from a QR payload.
-      description: Common body for mandatory manual check-in and QR bonus scan; both must call the M4-owned
-        one-time check-in endpoint.
+      description: Common body for mandatory manual check-in and QR bonus scan; both must call the
+        M4-owned one-time check-in endpoint.
     OrganizerBooking:
       allOf:
       - $ref: '#/components/schemas/Booking'
@@ -440,8 +482,155 @@ components:
             type: array
             items:
               $ref: '#/components/schemas/Ticket'
-      description: Organizer event booking list includes per-ticket code/status so M2 can implement mandatory
-        manual check-in.
+      description: Organizer event booking list includes per-ticket code/status so M2 can implement
+        mandatory manual check-in.
+    EventCreateInput:
+      type: object
+      required:
+      - title
+      - description
+      - category
+      - startsAt
+      - venue
+      - imageUrl
+      properties:
+        title:
+          type: string
+          example: Cairo Tech Meetup
+          minLength: 1
+          maxLength: 140
+          description: Trimmed, nonempty text.
+        description:
+          type: string
+          example: A full-day event with talks.
+          minLength: 1
+          maxLength: 5000
+          description: Trimmed, nonempty text.
+        category:
+          type: string
+          example: Technology
+          minLength: 1
+          maxLength: 60
+          description: Trimmed, nonempty text.
+        startsAt:
+          type: string
+          example: 2027-02-01T18:00:00Z
+          description: ISO 8601 timestamp with an explicit UTC offset or Z; seconds are optional. Create and
+            edit requests must specify a future instant. No-show eligibility begins at this instant.
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$
+        venue:
+          type: string
+          example: Cairo Convention Hall
+          minLength: 1
+          maxLength: 240
+          description: Trimmed, nonempty text.
+        imageUrl:
+          type: string
+          format: uri
+          example: https://example.com/event.jpg
+          minLength: 1
+          maxLength: 2048
+          pattern: ^https?://
+          description: Valid HTTP or HTTPS URL.
+      additionalProperties: false
+    EventUpdateInput:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          example: Cairo Tech Meetup
+          minLength: 1
+          maxLength: 140
+          description: Trimmed, nonempty text.
+        description:
+          type: string
+          example: A full-day event with talks.
+          minLength: 1
+          maxLength: 5000
+          description: Trimmed, nonempty text.
+        category:
+          type: string
+          example: Technology
+          minLength: 1
+          maxLength: 60
+          description: Trimmed, nonempty text.
+        startsAt:
+          type: string
+          example: 2027-02-01T18:00:00Z
+          description: ISO 8601 timestamp with an explicit UTC offset or Z; seconds are optional. Create and
+            edit requests must specify a future instant. No-show eligibility begins at this instant.
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$
+        venue:
+          type: string
+          example: Cairo Convention Hall
+          minLength: 1
+          maxLength: 240
+          description: Trimmed, nonempty text.
+        imageUrl:
+          type: string
+          format: uri
+          example: https://example.com/event.jpg
+          minLength: 1
+          maxLength: 2048
+          pattern: ^https?://
+          description: Valid HTTP or HTTPS URL.
+    NullableId:
+      type: string
+      pattern: ^[a-fA-F0-9]{24}$
+      example: 68ae00000000000000000001
+      nullable: true
+    FlagRequestInput:
+      type: object
+      required:
+      - reportedUserId
+      - eventId
+      - direction
+      - reason
+      properties:
+        reportedUserId:
+          $ref: "#/components/schemas/Id"
+        eventId:
+          $ref: "#/components/schemas/Id"
+        bookingId:
+          $ref: "#/components/schemas/NullableId"
+        direction:
+          type: string
+          enum:
+          - attendee_to_organizer
+          - organizer_to_attendee
+        reason:
+          type: string
+          enum:
+          - cancelled_without_notice
+          - misrepresented_event
+          - no_show
+        details:
+          type: string
+          maxLength: 1200
+      oneOf:
+      - required: [details]
+        properties:
+          direction:
+            enum: [attendee_to_organizer]
+          reason:
+            enum: [cancelled_without_notice, misrepresented_event]
+          details:
+            type: string
+            minLength: 1
+            pattern: '\S'
+      - properties:
+          direction:
+            enum: [organizer_to_attendee]
+          reason:
+            enum: [no_show]
+      description: Attendee reports require a nonempty explanation; organizer no-show explanations are optional and default to an empty string. Reason and direction must be consistent. Attendee allegations are recorded, not treated
+        as confirmed facts. For no_show, M5 checks the uncancelled event and all non-cancelled
+        bookings of the attendee for this event, once the event has started. A supplied booking must
+        belong to the reporter and event for attendee reports, or the reported attendee and event
+        for no-show reports.
+      additionalProperties: false
 paths:
   /api/auth/register:
     post:
@@ -487,6 +676,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Per-IP rate limit exceeded.
+          content:
+            text/html:
+              schema:
+                type: string
+              example: Too many requests, please try again later.
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       requestBody:
         required: true
         content:
@@ -498,6 +706,7 @@ paths:
       tags:
       - M1 Auth
       summary: Log in with email and password
+      description: Successful unambiguous legacy bcrypt logins migrate to versioned password hashes. Legacy inputs of 72 or more UTF-8 bytes require operator-assisted recovery. Unknown accounts, incorrect passwords, malformed hashes and recovery-required inputs return the same 401 INVALID_CREDENTIALS response with recovery guidance. No public reset endpoint is provided.
       operationId: m1_post__api_auth_login
       x-owner: M1
       responses:
@@ -537,6 +746,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Per-IP rate limit exceeded.
+          content:
+            text/html:
+              schema:
+                type: string
+              example: Too many requests, please try again later.
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       requestBody:
         required: true
         content:
@@ -590,6 +818,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
   /api/health:
@@ -600,6 +834,12 @@ paths:
       responses:
         '200':
           description: Basic process health
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/events:
     post:
       tags:
@@ -644,6 +884,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       requestBody:
@@ -651,7 +903,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EventInput'
+              $ref: "#/components/schemas/EventCreateInput"
       x-required-role:
       - organizer
     get:
@@ -702,25 +954,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       parameters:
       - in: query
         name: search
         required: false
-        description: Search title/description
+        description: Search title/description; single trimmed text value, at most 100 characters; blank
+          values are ignored.
         schema:
           type: string
+          maxLength: 100
       - in: query
         name: category
         required: false
-        description: Exact category
+        description: Exact category; single trimmed text value, at most 100 characters; blank values are
+          ignored.
         schema:
           type: string
+          maxLength: 100
       - in: query
         name: date
         required: false
-        description: YYYY-MM-DD in agreed local display timezone; server converts to UTC range
+        description: Single real calendar date in YYYY-MM-DD, matched against the UTC day [00:00Z, next
+          00:00Z). Blank values are ignored.
         schema:
           type: string
+          maxLength: 100
+          pattern: ^(?:\s*|\d{4}-\d{2}-\d{2})$
       x-required-role:
       - public
       description: M3 lists/searches/filters events; keep canonical published/cancelled values and show
@@ -769,6 +1034,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       requestBody:
@@ -776,30 +1053,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                title:
-                  type: string
-                  example: Cairo Tech Meetup
-                description:
-                  type: string
-                  example: A full-day event with talks.
-                category:
-                  type: string
-                  example: Technology
-                startsAt:
-                  type: string
-                  format: date-time
-                  example: '2027-02-01T18:00:00Z'
-                  description: UTC event start. Existing model has no endsAt; no-show grace threshold
-                    is an implementation decision.
-                venue:
-                  type: string
-                  example: Cairo Convention Hall
-                imageUrl:
-                  type: string
-                  format: uri
-                  example: https://example.com/event.jpg
+              $ref: "#/components/schemas/EventUpdateInput"
       parameters:
       - in: path
         name: eventId
@@ -840,7 +1094,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: Not found
+          description: "Unknown event. Code: NOT_FOUND."
           content:
             application/json:
               schema:
@@ -851,6 +1105,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       parameters:
       - in: path
         name: eventId
@@ -903,6 +1163,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       parameters:
@@ -913,8 +1185,8 @@ paths:
           $ref: '#/components/schemas/Id'
       x-required-role:
       - organizer:owner
-      description: M2 updates event status for the owning organizer. M4 must reject checkout/check-in
-        when cancelled; M2 and M4 coordinate cancellation with in-flight booking so no usable booking
+      description: M2 updates event status for the owning organizer. M4 must reject checkout/check-in when
+        cancelled; M2 and M4 coordinate cancellation with in-flight booking so no usable booking
         bypasses the event state. Booking history remains.
   /api/events/{eventId}/ticket-types:
     post:
@@ -960,6 +1232,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       requestBody:
@@ -1027,6 +1311,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       x-required-role:
@@ -1070,11 +1360,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Conflict
+          description: Event unavailable or insufficient inventory (INSUFFICIENT_INVENTORY). No booking,
+            ticket or inventory change is committed on failure.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       requestBody:
@@ -1085,9 +1388,9 @@ paths:
               $ref: '#/components/schemas/BookingInput'
       x-required-role:
       - attendee
-      description: M4 rechecks published event, ticket type, quantity and capacity on backend; conditionally
-        allocates inventory and creates Booking plus N Tickets all-or-nothing. Simultaneous final-ticket
-        requests may not oversell. No real payment.
+      description: M4 rechecks published event, ticket type, quantity and capacity on backend;
+        conditionally allocates inventory and creates Booking plus N Tickets all-or-nothing.
+        Simultaneous final-ticket requests may not oversell. No real payment.
   /api/bookings/my:
     get:
       tags:
@@ -1137,6 +1440,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       x-required-role:
@@ -1185,6 +1494,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       parameters:
@@ -1196,8 +1517,8 @@ paths:
       x-required-role:
       - attendee:owner
       description: Only the attendee who owns a confirmed booking with no used tickets can cancel. No
-        cancellation after event start except for organizer-cancelled event cleanup. Mark tickets invalid
-        and restore inventory once, atomically; repeated attempts conflict.
+        cancellation after event start except for organizer-cancelled event cleanup. Mark tickets
+        invalid and restore inventory once, atomically; repeated attempts conflict.
   /api/tickets/check-in:
     post:
       tags:
@@ -1242,6 +1563,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       requestBody:
@@ -1253,8 +1586,8 @@ paths:
       x-required-role:
       - organizer:event-owner
       description: M4 authoritatively validates organizer ownership, published event, confirmed booking,
-        ticket association and issued state; atomically marks Ticket used only once. M2 owns manual UI
-        and QR decoding/scanning; neither may mark tickets used directly.
+        ticket association and issued state; atomically marks Ticket used only once. M2 owns manual
+        UI and QR decoding/scanning; neither may mark tickets used directly.
   /api/organizer/events/{eventId}/bookings:
     get:
       tags:
@@ -1304,6 +1637,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       parameters:
@@ -1314,8 +1653,8 @@ paths:
           $ref: '#/components/schemas/Id'
       x-required-role:
       - organizer:event-owner
-      description: Only the event owner can read attendee bookings and individual tickets, including ticketCode/status
-        for manual Mark as Used and the QR flow.
+      description: Only the event owner can read attendee bookings and individual tickets, including
+        ticketCode/status for manual Mark as Used and the QR flow.
   /api/events/{eventId}/ratings:
     post:
       tags:
@@ -1360,6 +1699,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       requestBody:
@@ -1379,7 +1730,7 @@ paths:
     get:
       tags:
       - M5 Feedback
-      summary: Read published event ratings
+      summary: Read event ratings
       operationId: m5_get__api_events_eventId_ratings
       x-owner: M5
       responses:
@@ -1424,6 +1775,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       parameters:
       - in: path
         name: eventId
@@ -1481,6 +1838,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       parameters:
       - in: path
         name: eventId
@@ -1532,6 +1895,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       requestBody:
@@ -1592,6 +1967,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       requestBody:
@@ -1599,12 +1986,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FlagInput'
+              $ref: "#/components/schemas/FlagRequestInput"
       x-required-role:
       - organizer|attendee
       description: 'Attendee reports: cancelled_without_notice or misrepresented_event; allegations are
-        recorded. Organizer no_show: own uncancelled event, completion/grace threshold passed, genuine
-        uncancelled booking, and no used ticket across any non-cancelled booking for the same attendee/event.'
+        recorded. Organizer no_show: own uncancelled event, event has started,
+        genuine uncancelled booking, and no used ticket or recorded check-in timestamp across any non-cancelled booking for the
+        same attendee/event.'
   /api/events/{eventId}/comments/summary:
     get:
       tags:
@@ -1649,6 +2037,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '502':
+          description: Summary provider failed, timed out or returned an invalid response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '503':
+          description: Provider is unconfigured or serialized input exceeds 100000 characters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '429':
+          description: Per-IP rate limit exceeded.
+          content:
+            text/html:
+              schema:
+                type: string
+              example: Too many requests, please try again later.
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
       security:
       - bearerAuth: []
       parameters:
@@ -1661,3 +2074,236 @@ paths:
       - attendee
       description: M5 fetches only this event's stored comments. Empty lists return a truthful no-comments
         response; AI service failures are handled without exposing secret keys.
+  /api/events/{eventId}/ticket-types/{ticketTypeId}:
+    patch:
+      tags: [ M2 Organizer ]
+      summary: Owner edits ticket type without reducing capacity below allocated tickets
+      operationId: updateTicketType
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - in: path
+        name: ticketTypeId
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                pricePiasters:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000000
+                capacity:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000
+      responses:
+        '200':
+          description: Updated ticket type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketType'
+        '400':
+          description: Invalid fields or identifiers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '403':
+          description: Organizer does not own event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '404':
+          description: Event or ticket type not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '409':
+          description: Cancelled event, duplicate name, or capacity below sold count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/qr/tickets/{ticketCode}:
+    get:
+      tags: [ M2 Organizer ]
+      summary: Attendee obtains signed payload for an owned eligible ticket
+      operationId: getTicketQr
+      security:
+      - bearerAuth: []
+      parameters:
+      - in: path
+        name: ticketCode
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Signed payload; generation does not check in the ticket
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticketId:
+                    $ref: '#/components/schemas/Id'
+                  ticketCode:
+                    type: string
+                  eventId:
+                    $ref: '#/components/schemas/Id'
+                  format:
+                    type: string
+                    enum: [ TKOK1 ]
+                  payload:
+                    type: string
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '403':
+          description: Attendee role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '404':
+          description: Ticket not found or not owned by attendee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '409':
+          description: Ticket, booking or event is ineligible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/qr/resolve:
+    post:
+      tags: [ M2 Organizer ]
+      summary: Event owner verifies a QR payload before authoritative check-in
+      operationId: resolveTicketQr
+      description: Verification does not change ticket state. Submit the returned ticketCode to POST
+        /api/tickets/check-in; only a successful check-in response marks attendance.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ payload ]
+              properties:
+                payload:
+                  type: string
+                  maxLength: 300
+      responses:
+        '200':
+          description: Verified reference and current states
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticketId:
+                    $ref: '#/components/schemas/Id'
+                  ticketCode:
+                    type: string
+                  eventId:
+                    $ref: '#/components/schemas/Id'
+                  ticketStatus:
+                    type: string
+                    enum: [ issued, used, void ]
+                  eventStatus:
+                    type: string
+                    enum: [ published, cancelled ]
+        '400':
+          description: Invalid or tampered payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '403':
+          description: Organizer role and event ownership required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '404':
+          description: Ticket not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        '429':
+          description: Per-IP rate limit exceeded.
+          content:
+            text/html:
+              schema:
+                type: string
+              example: Too many requests, please try again later.
+        "413":
+          description: "Request JSON exceeds the 64 KiB body limit. Code: PAYLOAD_TOO_LARGE."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Unexpected server or database failure. Code: INTERNAL_ERROR."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"

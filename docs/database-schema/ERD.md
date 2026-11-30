@@ -120,8 +120,7 @@ All schemas use Mongoose timestamps. `Event.startsAt` is the currently modeled s
 ## Flags and AI
 
 - An attendee may report organizer misconduct using `cancelled_without_notice` or `misrepresented_event`. These are stored user reports, not system-verified findings; no notification or adjudication service is added.
-- An organizer may submit `no_show` only for their own uncancelled event, after the event's agreed completion/grace threshold, and only for an attendee with genuine, non-cancelled booking(s). M5 must check **all** non-cancelled bookings for the attendee and event: any used Ticket makes a no-show report ineligible.
-- Because the existing Event model has no `endsAt`, M1 and M5 must agree on a grace duration relative to `startsAt` before implementing no-show checks. This is an implementation policy, not an additional course feature.
+- An organizer may submit `no_show` only for their own uncancelled event, once the event has started, and only for an attendee with genuine, non-cancelled booking(s). M5 must check **all** non-cancelled bookings for the attendee and event: any used Ticket makes a no-show report ineligible.
 - M5's AI summary reads only comments linked to the requested event and handles empty lists and provider errors safely. AI credentials remain server-side.
 
 ## Documentation status
