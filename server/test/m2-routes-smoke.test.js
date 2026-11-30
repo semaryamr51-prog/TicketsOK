@@ -29,3 +29,22 @@ test('all M2 routes require authentication', async () => {
     server.close();
   }
 });
+
+test('authentication rate limiting returns its documented 429 response', async () => {
+  const server = app.listen(0);
+  const { port } = server.address();
+  try {
+    for (let attempt = 0; attempt < 31; attempt += 1) {
+      const response = await fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+      });
+      assert.equal(response.status, attempt < 30 ? 400 : 429);
+      if (attempt === 30) {
+        assert.ok(response.headers.get('content-type').startsWith('text/html'));
+        assert.equal(await response.text(), 'Too many requests, please try again later.');
+      } else await response.arrayBuffer();
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import { Event, TicketType } from '../../models/index.js';
 import { authenticate, requireRole } from '../../shared/auth.js';
 import { AppError, asyncHandler } from '../../shared/errors.js';
@@ -14,8 +15,8 @@ function parseId(value, label) {
   return value;
 }
 
-async function loadOwnedEvent(eventId, user) {
-  const event = await Event.findById(parseId(eventId, 'eventId'));
+async function loadOwnedEvent(eventId, user, session = null) {
+  const event = await Event.findById(parseId(eventId, 'eventId')).session(session);
   if (!event) throw new AppError(404, 'EVENT_NOT_FOUND', 'Event not found');
   if (String(event.organizerId) !== String(user._id)) throw new AppError(403, 'FORBIDDEN', 'You do not own this event');
   return event;
@@ -24,6 +25,22 @@ async function loadOwnedEvent(eventId, user) {
 const assertPublished = (event) => {
   if (event.status === 'cancelled') throw new AppError(409, 'EVENT_CANCELLED', 'Event is cancelled');
 };
+
+async function updateOwnedTicketTypes(req, operation) {
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const event = await loadOwnedEvent(req.params.eventId, req.user, session);
+      assertPublished(event);
+      await Event.updateOne({ _id: event._id }, { $currentDate: { updatedAt: true } }, { session });
+      result = await operation(event, session);
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
+}
 
 eventsRouter.post('/events', ...organizerOnly, asyncHandler(async (req, res) => {
   const { issues, value } = validateEventInput(req.body);
@@ -71,29 +88,31 @@ eventsRouter.patch('/events/:eventId/cancel', ...organizerOnly, asyncHandler(asy
 }));
 
 eventsRouter.post('/events/:eventId/ticket-types', ...organizerOnly, asyncHandler(async (req, res) => {
-  const event = await loadOwnedEvent(req.params.eventId, req.user);
-  assertPublished(event);
   const { issues, value } = validateTicketTypeInput(req.body);
   if (issues.length) throw new AppError(400, 'VALIDATION_ERROR', 'Invalid ticket type', issues);
-  const type = await TicketType.create({ ...value, eventId: event._id });
+  const type = await updateOwnedTicketTypes(req, async (event, session) => {
+    const [created] = await TicketType.create([{ ...value, eventId: event._id }], { session });
+    return created;
+  });
   res.status(201).json(serializeTicketType(type));
 }));
 
 eventsRouter.patch('/events/:eventId/ticket-types/:ticketTypeId', ...organizerOnly, asyncHandler(async (req, res) => {
-  const event = await loadOwnedEvent(req.params.eventId, req.user);
-  assertPublished(event);
   const ticketTypeId = parseId(req.params.ticketTypeId, 'ticketTypeId');
   const { issues, value } = validateTicketTypeInput(req.body, { partial: true });
   if (issues.length) throw new AppError(400, 'VALIDATION_ERROR', 'Invalid ticket type update', issues);
 
-  const filter = { _id: ticketTypeId, eventId: event._id };
-  if (value.capacity !== undefined) filter.soldCount = { $lte: value.capacity };
-  const updated = await TicketType.findOneAndUpdate(filter, { $set: value }, { new: true, runValidators: true });
-  if (!updated) {
-    const exists = await TicketType.exists({ _id: ticketTypeId, eventId: event._id });
-    if (!exists) throw new AppError(404, 'TICKET_TYPE_NOT_FOUND', 'Ticket type not found for this event');
-    throw new AppError(409, 'CAPACITY_BELOW_SOLD', 'Capacity cannot be lower than tickets already allocated');
-  }
+  const updated = await updateOwnedTicketTypes(req, async (event, session) => {
+    const filter = { _id: ticketTypeId, eventId: event._id };
+    if (value.capacity !== undefined) filter.soldCount = { $lte: value.capacity };
+    const type = await TicketType.findOneAndUpdate(filter, { $set: value }, { new: true, runValidators: true, session });
+    if (!type) {
+      const exists = await TicketType.exists({ _id: ticketTypeId, eventId: event._id }).session(session);
+      if (!exists) throw new AppError(404, 'TICKET_TYPE_NOT_FOUND', 'Ticket type not found for this event');
+      throw new AppError(409, 'CAPACITY_BELOW_SOLD', 'Capacity cannot be lower than tickets already allocated');
+    }
+    return type;
+  });
   res.json(serializeTicketType(updated));
 }));
 

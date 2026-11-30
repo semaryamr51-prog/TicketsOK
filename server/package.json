@@ -7,7 +7,8 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "test": "node --test test/*.test.js",
-    "seed": "node scripts/seed-demo.js"
+    "seed": "node scripts/seed-demo.js",
+    "recover-password": "node scripts/recover-password.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -20,6 +21,10 @@
     "mongoose": "^8.15.0"
   },
   "devDependencies": {
-    "mongodb-memory-server": "^11.4.0"
+    "@apidevtools/swagger-parser": "^13.1.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "mongodb-memory-server": "^11.4.0",
+    "yaml": "^2.9.1"
   }
 }

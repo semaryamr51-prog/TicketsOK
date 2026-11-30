@@ -6,7 +6,7 @@ Five members. One GitHub repository. Two separate web applications (Organizer an
 
 Before independent feature implementation, M1 maintains the canonical models in `server/src/models/`, documents API contracts and authentication conventions, and checks that all team members can run the starter project. Feature modules must reuse the shared IDs, statuses and error format. Shared-model changes require a reviewed contract update.
 
-**Current repository status:** the inspected baseline includes shared models, authentication backend and starter auth screens. The M2–M5 feature routers are placeholders, not finished endpoints. Actual MongoDB integration tests and cross-module tests remain necessary.
+Backend routers share the canonical models and middleware. Backend tests use disposable replica sets; development deployment, live provider configuration and cross-application behavior require environment verification.
 
 ## Phase 1 — Backend first
 
@@ -51,8 +51,7 @@ Every member completes their assigned backend and tests it before the team begin
 - Branch: `feature/m5-feedback-ai`.
 - Backend: `server/src/modules/feedback-ai/`.
 - Implement create/get ratings, create/get comments, attendee reports of organizers, organizer no-show reports, and event-comment AI summary.
-- Attendee reasons: `cancelled_without_notice`, `misrepresented_event` (record allegations; no automatic verdict). Organizer `no_show` requires own uncancelled event, a genuine non-cancelled attendee booking, completion/grace eligibility, and **no used tickets across any non-cancelled booking for that attendee/event**.
-- Agree the no-show grace interval with M1 before coding because the Event model has no end-time field.
+- Attendee reasons: `cancelled_without_notice`, `misrepresented_event` (record allegations; no automatic verdict). Organizer `no_show` requires own uncancelled event, a genuine non-cancelled attendee booking, the event to have started, and **no used tickets across any non-cancelled booking for that attendee/event**.
 - AI summary uses comments of the requested event only; no-comments and provider-error states must be handled. Provider API keys remain on the backend.
 
 ## Phase 2 — Frontend after backend sign-off

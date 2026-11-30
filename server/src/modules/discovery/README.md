@@ -62,7 +62,8 @@ Response `200`:
           "name": "General",
           "pricePiasters": 25000,
           "capacity": 80,
-          "soldCount": 2
+          "soldCount": 2,
+          "available": 78
         }
       ]
     }
@@ -96,29 +97,9 @@ Error bodies use `{ "error": { "code": "...", ... } }`; the full envelope is bui
 - **Rejected input (`400`):** `date=abc`, `date=2027-02-30`, `date=01-02-2027`, `search=a&search=b`, `category[x]=1`, any text over 100 characters, `eventId` not 24 hex characters.
 - **Ordering:** events by `startsAt` asc, then `_id` asc. Ticket types by `pricePiasters` asc, then `name` asc (cheapest first).
 - **Ticket types:** loaded with one query for all returned events. An event with none returns `"ticketTypes": []`.
-- **Prices:** `pricePiasters` is an integer in piasters. `soldCount` and `capacity` are returned raw (no remaining/sold-out field is computed).
+- **Prices:** `pricePiasters` is an integer in piasters. `soldCount` and `capacity` are returned together with `available = max(0, capacity - soldCount)`. Cancelled events remain unusable regardless of numeric capacity.
 - **Read-only:** no writes to the database. Queries use `.lean()` and results are mapped to DTOs (ids as strings, dates as ISO strings).
 
-## 5. Setup & Running Tests
-**Environment variables** (copy placeholders from `.env.example`; never commit real values):
+## 5. Running tests
 
-| Variable | Purpose |
-|---|---|
-| `NODE_ENV` | Must be `test` or the suite refuses to run |
-| `MONGODB_URI_TEST` | Test database URI (default `mongodb://127.0.0.1:27017/tickets_ok_test`) |
-
-Needs a running MongoDB. `npm test` runs `node --test test/*.test.js`, so `test/discovery.test.js` is picked up automatically. Run from the `server/` folder:
-
-```bash
-# macOS / Linux / Git Bash
-NODE_ENV=test MONGODB_URI_TEST=mongodb://127.0.0.1:27017/tickets_ok_test npm test
-```
-```powershell
-# Windows PowerShell
-$env:NODE_ENV="test"; $env:MONGODB_URI_TEST="mongodb://127.0.0.1:27017/tickets_ok_test"; npm test
-```
-
-**Safety guards in the test suite**
-- Refuses to run unless `NODE_ENV=test`.
-- Refuses to run unless the database name is `tickets_ok_test` or ends with `_test` / `-test`.
-- Cleanup deletes only the events (and their ticket types) created by the suite's own `organizerId`.
+Run `npm test` from the repository root. The discovery suite starts and stops a disposable local MongoDB replica set. It does not use `MONGODB_URI` or `MONGODB_URI_TEST`. The first run may download a MongoDB binary.

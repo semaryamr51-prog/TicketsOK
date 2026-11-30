@@ -1,8 +1,3 @@
-// Run from the server/ folder with:
-//   NODE_ENV=test MONGODB_URI_TEST=mongodb://127.0.0.1:27017/tickets_ok_test npm test
-// (Windows PowerShell: $env:NODE_ENV="test"; $env:MONGODB_URI_TEST="mongodb://127.0.0.1:27017/tickets_ok_test"; npm test)
-// Needs a running MongoDB. Refuses to run unless NODE_ENV=test and the database
-// name is tickets_ok_test or ends with _test / -test.
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
@@ -11,29 +6,12 @@ import { Event, TicketType } from "../src/models/index.js";
 import { errorHandler, notFound } from "../src/shared/errors.js";
 import { discoveryRouter } from "../src/modules/discovery/router.js";
 
-const TEST_URI =
-  process.env.MONGODB_URI_TEST || "mongodb://127.0.0.1:27017/tickets_ok_test";
 const organizerId = new mongoose.Types.ObjectId();
 
+let memoryServer;
 let server;
 let baseUrl;
 let ids = {};
-
-function isSafeTestDbName(name) {
-  return (
-    name === "tickets_ok_test" ||
-    name.endsWith("_test") ||
-    name.endsWith("-test")
-  );
-}
-
-// Deletes only the records created by this suite.
-async function cleanupSuiteData() {
-  const events = await Event.find({ organizerId }, { _id: 1 }).lean();
-  const eventIds = events.map((e) => e._id);
-  await TicketType.deleteMany({ eventId: { $in: eventIds } });
-  await Event.deleteMany({ organizerId });
-}
 
 async function get(path) {
   const response = await fetch(`${baseUrl}${path}`);
@@ -54,18 +32,10 @@ function eventData(overrides) {
 }
 
 before(async () => {
-  if (process.env.NODE_ENV !== "test")
-    throw new Error("Refusing to run: NODE_ENV must be 'test'.");
-
-  await mongoose.connect(TEST_URI);
-  const dbName = mongoose.connection.name;
-  if (!isSafeTestDbName(dbName)) {
-    await mongoose.disconnect();
-    throw new Error(
-      `Refusing to run: database "${dbName}" is not a test database (must end with _test or -test).`,
-    );
-  }
-  await cleanupSuiteData();
+  const { MongoMemoryReplSet } = await import('mongodb-memory-server');
+  memoryServer = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  await mongoose.connect(memoryServer.getUri());
+  await Promise.all([Event.init(), TicketType.init()]);
 
   const e1 = await Event.create(
     eventData({
@@ -83,7 +53,6 @@ before(async () => {
       startsAt: new Date("2027-02-01T20:00:00Z"),
     }),
   );
-  // Just after UTC midnight: belongs to the UTC day 2027-02-02.
   const e4 = await Event.create(
     eventData({
       title: "Late Night Tech Show",
@@ -136,13 +105,8 @@ before(async () => {
 });
 
 after(async () => {
-  if (
-    mongoose.connection.readyState === 1 &&
-    isSafeTestDbName(mongoose.connection.name)
-  ) {
-    await cleanupSuiteData();
-  }
   await mongoose.disconnect();
+  if (memoryServer) await memoryServer.stop();
   if (server) await new Promise((resolve) => server.close(resolve));
 });
 

@@ -12,6 +12,7 @@ function toTicketTypeDto(ticketType) {
     pricePiasters: ticketType.pricePiasters,
     capacity: ticketType.capacity,
     soldCount: ticketType.soldCount,
+    available: Math.max(0, ticketType.capacity - ticketType.soldCount),
   };
 }
 
@@ -25,13 +26,11 @@ function toEventDto(event, ticketTypes) {
     startsAt: event.startsAt.toISOString(),
     venue: event.venue,
     imageUrl: event.imageUrl,
-    status: event.status, // 'published' | 'cancelled'
+    status: event.status,
     cancelledAt: event.cancelledAt ? event.cancelledAt.toISOString() : null,
     ticketTypes: ticketTypes.map(toTicketTypeDto),
   };
 }
-
-// One query for all ticket types of the given events, grouped by event id.
 async function loadTicketTypesByEvent(eventIds) {
   const ticketTypes = await TicketType.find({ eventId: { $in: eventIds } })
     .sort({ pricePiasters: 1, name: 1 })
@@ -44,8 +43,6 @@ async function loadTicketTypesByEvent(eventIds) {
   }
   return grouped;
 }
-
-// Lists published events only.
 export async function listEvents({ search, category, dateRange } = {}) {
   const query = { status: "published" };
   if (search) {
@@ -67,8 +64,6 @@ export async function listEvents({ search, category, dateRange } = {}) {
     toEventDto(event, ticketTypesByEvent.get(String(event._id)) || []),
   );
 }
-
-// Returns null when the event does not exist. Cancelled events are still returned.
 export async function getEventById(eventId) {
   const event = await Event.findById(eventId).lean();
   if (!event) return null;

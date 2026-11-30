@@ -16,8 +16,6 @@ export function parseEventId(value) {
   }
   return value;
 }
-
-// Returns a trimmed string, or undefined if the param is missing/blank.
 function readTextParam(query, name) {
   const value = query[name];
   if (value === undefined) return undefined;
@@ -35,8 +33,6 @@ function readTextParam(query, name) {
   }
   return trimmed;
 }
-
-// Converts YYYY-MM-DD into the UTC day range [start, end).
 function parseDateRange(dateText) {
   const match = DATE_REGEX.exec(dateText);
   if (!match)
@@ -44,8 +40,6 @@ function parseDateRange(dateText) {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-
-  // Reject impossible dates such as 2027-02-30.
   const start = new Date(Date.UTC(year, month - 1, day));
   if (
     start.getUTCFullYear() !== year ||
@@ -60,9 +54,10 @@ function parseDateRange(dateText) {
   const end = new Date(Date.UTC(year, month - 1, day + 1));
   return { start, end };
 }
-
-// Turns req.query into a clean filters object: { search?, category?, dateRange? }
 export function parseListQuery(query) {
+  if (Object.keys(query).some((key) => /^(search|category|date)\[/.test(key))) {
+    throw badRequest('Invalid request data', ['filters must be single text values']);
+  }
   const filters = {};
   const search = readTextParam(query, "search");
   const category = readTextParam(query, "category");

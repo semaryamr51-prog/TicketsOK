@@ -1,11 +1,15 @@
-# Booking, Inventory, Tickets and Check-in Backend — M4
+# Booking, inventory and check-in
 
-Phase 1 owner: **M4**, existing branch `feature/m4-booking`.
+- `POST /api/bookings`: attendee simulated checkout; one ticket type, quantity 1–20 and `simulatedCheckoutAccepted: true`.
+- `GET /api/bookings/my`: authenticated attendee's booking history and tickets.
+- `PATCH /api/bookings/:bookingId/cancel`: eligible owner cancellation.
+- `GET /api/organizer/events/:eventId/bookings`: event owner's bookings, attendees and individual ticket states/codes.
+- `POST /api/tickets/check-in`: event owner submits a `ticketCode` for one-time use.
 
-Implement `POST /api/bookings`, `GET /api/bookings/my`, `PATCH /api/bookings/{bookingId}/cancel`, `GET /api/organizer/events/{eventId}/bookings`, and `POST /api/tickets/check-in`.
+MongoDB must support transactions, using a replica set or Atlas cluster. Checkout conditionally reserves capacity, creates a confirmed booking at the database price and issues one unique opaque ticket code per unit in one transaction. Event writes coordinate checkout and check-in with organizer cancellation.
 
-A booking selects one ticket type and integer quantity; simulated checkout creates one confirmed Booking and one Ticket per quantity. Make capacity claims, Booking and Ticket creation atomic and concurrency-safe so parallel final-ticket requests cannot oversell. Cancellation must restore inventory once, reject ineligible/duplicate attempts and invalidate cancelled tickets. Coordinate with M2 over event cancellation and capacity edits.
+Cancellation requires a confirmed booking owned by the attendee with all tickets still issued. It is blocked after event start unless the event is cancelled. The transaction voids tickets, changes booking status and restores inventory exactly once. Failed or competing cancellation cannot partially restore inventory.
 
-**Mandatory manual check-in and bonus QR check-in share the same M4 endpoint**. Its contract accepts `ticketCode`; M4 verifies correct organizer, published event, confirmed booking, valid ticket and unused state, and atomically marks it used once. M4 issues unique opaque ticket codes but **does not render, generate, scan or decode QR codes**. M2 owns those QR-specific functions. M4 has no standalone frontend; assist M2/M3 during integration and tests.
+Check-in verifies event ownership, published event status, a matching confirmed booking and an issued ticket before atomically changing it to used. Manual and QR flows share this operation. QR generation and resolution are separate from check-in and do not change ticket state.
 
-The existing router is a placeholder until implemented. See `docs/api-contract/ENDPOINT-OWNERS.md` and `openapi.yaml`.
+Run `npm test` from the repository root. Integration tests start disposable local MongoDB replica sets and ignore configured application/test database URIs. The first run may download a MongoDB binary.

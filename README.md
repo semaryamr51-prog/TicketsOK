@@ -105,8 +105,8 @@ M2 owns QR generation, verification, scanner and display functionality. M4 issue
 
 - M5 provides submission and retrieval APIs for event ratings and comments, with validation and correct event/attendee references.
 - Attendees may report an organizer using `cancelled_without_notice` or `misrepresented_event`, with a reason and explanation. These are attendee-reported concerns, not automatically verified findings.
-- Only the event's organizer may flag an attendee as a no-show. The event and relevant booking must not be cancelled, and the event must have finished (or passed the agreed grace period if no end time is available).
-- No-show eligibility checks **all non-cancelled bookings for that attendee at the event**. If any associated ticket has been checked in, the attendee is not a no-show. The grace period is an agreed configuration value, not a duration specified in the assignment.
+- Only the event's organizer may flag an attendee as a no-show. The event and relevant booking must not be cancelled, and the event must have started.
+- No-show eligibility checks **all non-cancelled bookings for that attendee at the event**. If any associated ticket has been checked in, the attendee is not a no-show.
 
 ### AI comment summaries
 
@@ -120,7 +120,7 @@ All protected actions enforce user role and record ownership on the backend. In 
 
 ## Shared API ownership
 
-The routes below are the agreed implementation plan; documented routes are not necessarily implemented in the starter repository. Exact QR service paths and request/response formats are maintained in the shared API contract.
+The shared backend exposes the routes below. Request and response formats are maintained in the shared API contract.
 
 | Owner | Endpoint | Purpose |
 | --- | --- | --- |
@@ -131,6 +131,10 @@ The routes below are the agreed implementation plan; documented routes are not n
 | M2 | `PATCH /api/events/:id` | Edit an owned event. |
 | M2 | `PATCH /api/events/:id/cancel` | Cancel an owned event. |
 | M2 | `POST /api/events/:id/ticket-types` | Define event ticket types. |
+| M2 | `PATCH /api/events/:id/ticket-types/:ticketTypeId` | Edit ticket types with safe capacity checks. |
+| M2 | `GET /api/organizer/events` | List owned events. |
+| M2 | `GET /api/qr/tickets/:ticketCode` | Obtain a signed payload for an owned eligible ticket. |
+| M2 | `POST /api/qr/resolve` | Verify a payload before authoritative check-in. |
 | M3 | `GET /api/events` | List, search, and filter events. |
 | M3 | `GET /api/events/:id` | Retrieve event details. |
 | M4 | `POST /api/bookings` | Complete simulated checkout. |
@@ -143,11 +147,11 @@ The routes below are the agreed implementation plan; documented routes are not n
 | M5 | `POST /api/flags` | Submit an attendee or organizer flag. |
 | M5 | `GET /api/events/:id/comments/summary` | Request an event-comment summary. |
 
-M2's QR generation and verification adapter and any supporting organizer event-list route are finalized in the API documentation before the dependent modules are integrated.
+QR resolution does not mark attendance; manual and QR flows both submit the ticket code to the authoritative check-in endpoint.
 
 ## Repository structure
 
-The repository contains two React applications, a shared Express server, and project documentation. The module folders for M2–M5 are present in the starter repository but their feature implementations are still assigned for development.
+The repository contains two React applications, a shared Express server, and project documentation. The feature modules share the canonical models and middleware.
 
 ```text
 apps/
@@ -168,27 +172,11 @@ docs/
 fixtures/                     Sample cross-module API responses
 ```
 
-QR-specific backend services and reusable UI components will be added under M2 ownership using the paths agreed during implementation. Shared application entry points are connected during integration.
-
-## Current development status
-
-The starter repository includes the shared foundation and initial authentication code. The following status refers to the inspected repository baseline, not a claim that all planned features have been completed.
-
-| Area | Status |
-| --- | --- |
-| Shared database models and schema diagram | Present in the repository. |
-| Authentication APIs, JWT middleware and role-based checks | Code present; live MongoDB integration and full permission tests require verification. |
-| Organizer and Attendee authentication screens | Initial screens present. |
-| OpenAPI contract and request/response examples | Present; must be kept synchronized with the approved ownership and final APIs. |
-| M2 event management and QR functionality | Assigned for implementation. |
-| M3 event discovery and attendee booking UI | Assigned for implementation. |
-| M4 booking, capacity protection, cancellation and check-in | Assigned for implementation. |
-| M5 ratings, comments, flags and AI summaries | Assigned for implementation. |
-| Full application integration and public deployment | Planned after module completion and testing. |
+QR backend services are under `server/src/modules/qr/`. Manual and QR check-in use the shared booking module.
 
 ## Local development
 
-**Prerequisites:** Node.js 22 or newer, npm, Git, and a configured MongoDB Atlas development database.
+**Prerequisites:** Node.js 22 or newer, npm, Git, and a configured MongoDB Atlas development database or a local MongoDB replica set. Transactions are required for booking, ticket-type changes and flags.
 
 From the repository root, install dependencies and create local configuration files:
 
@@ -199,7 +187,7 @@ cp apps/organizer-web/.env.example apps/organizer-web/.env
 cp apps/attendee-web/.env.example apps/attendee-web/.env
 ```
 
-Set `MONGODB_URI` and a private, securely generated `JWT_SECRET` in `server/.env`. Never commit actual credentials, access tokens, or `.env` files.
+Set `MONGODB_URI` and a private, securely generated `JWT_SECRET` in `server/.env`. No-show eligibility requires the event to have started. Comment summaries require server-only `SUMMARY_API_URL`, `SUMMARY_API_KEY` and `SUMMARY_MODEL`; see [feedback configuration](server/src/modules/feedback-ai/README.md). Never commit actual credentials, access tokens, or `.env` files.
 
 Start the API and both applications:
 
@@ -222,7 +210,7 @@ npm test
 npm run build
 ```
 
-These commands do not establish that the complete booking, authorization, QR, or cross-application flows work. Those cases must be tested with the relevant integrated modules and database. See [START_HERE.md](START_HERE.md) for more setup information.
+Backend integration tests use disposable MongoDB replica sets, ignoring application database URIs. The first run may download a MongoDB binary. Live summary-provider access and deployed cross-application flows require separate environment verification. See [START_HERE.md](START_HERE.md) for more setup information.
 
 ## GitHub workflow and integration
 
@@ -244,7 +232,7 @@ M2 can develop QR handling using sample ticket records during the backend phase,
 
 ## Testing and submission
 
-Integration testing covers registration/login, role permissions, event and ticket-type management, event discovery, simulated checkout, capacity under simultaneous requests, booking cancellation and inventory restoration, event cancellation, mandatory manual check-in, QR check-in, ratings/comments, both directions of flagging, and event-specific AI summaries. Tests also verify that both independently runnable applications work together after deployment.
+Integration testing covers registration/login, role permissions, event and ticket-type management, event discovery, simulated checkout, capacity under simultaneous requests, booking cancellation and inventory restoration, event cancellation, mandatory manual check-in, QR check-in, ratings/comments, both directions of flagging, and event-specific AI summaries. The deployed Organizer and Attendee applications require separate cross-application verification.
 
 The required submission materials are:
 
