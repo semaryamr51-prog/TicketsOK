@@ -48,7 +48,7 @@ Checkout is simulated; there is no real payment gateway. The backend must preven
 
 ## Development workflow
 
-Phase 1 covers the backend modules; Phase 2 covers the frontend. Integrated backend work is maintained on `integration` and is not automatically present in `main`. M1, M2, M3 and M5 own frontend features. M4 has no frontend assignment.
+Phase 1 covers the backend modules; Phase 2 covers the frontend. Integrated backend work is maintained on `integration` and is not automatically present in `main`. M1, M2, M3, M4 and M5 own frontend features.
 
 ### Phase 1 — Backend responsibilities
 
@@ -57,7 +57,7 @@ Phase 1 covers the backend modules; Phase 2 covers the frontend. Integrated back
 | **M1 — Foundation and authentication** | `feature/m1-foundation` | Shared database architecture and canonical models; schema diagram; organizer/attendee registration and login; JWT authentication; role authorization; shared middleware and error handling; backend integration coordination. |
 | **M2 — Organizer and QR** | `feature/m2-organizer` | Organizer event creation, editing and cancellation; ticket-type configuration; QR payload generation and verification for tickets issued by M4; QR integration interface. |
 | **M3 — Event discovery** | `feature/m3-attendee` | Event listing, details, keyword search, category filtering, and date filtering. |
-| **M4 — Booking, inventory and check-in** | `feature/m4-booking-qr` | Booking and simulated checkout; inventory protection; unique ticket issuance; booking history and cancellation; organizer booking/attendee data; authoritative ticket validation and one-time check-in API. No QR generation or scanning. |
+| **M4 — Booking, inventory and check-in** | `feature/m4-booking` | Booking and simulated checkout; inventory protection; unique ticket issuance; booking history and cancellation; organizer booking/attendee data; authoritative ticket validation and one-time check-in API. No QR generation or scanning. |
 | **M5 — Feedback and AI** | `feature/m5-feedback-ai` | Event ratings and comments; attendee-to-organizer and organizer-to-attendee flags; no-show eligibility; event-specific AI comment summaries. |
 
 M1 maintains the shared database models, authentication and cross-module integration. M2–M5 implemented their assigned backend modules. API documentation responsibilities are listed separately below. Changes to shared models or API behavior must be coordinated and verified before dependent modules are updated.
@@ -67,12 +67,12 @@ M1 maintains the shared database models, authentication and cross-module integra
 | Member | Responsibilities |
 | --- | --- |
 | **M1 — Authentication and integration** | Implement registration, login, logout, JWT session handling, and role-protected routes in both applications. Maintain the shared frontend theme and common API integration. Coordinate final integration, end-to-end verification and deployment. |
-| **M2 — Organizer application and QR** | Implement and test organizer event management, ticket types, booking and attendee lists, manual and QR check-in, the QR scanner, and a reusable ticket QR component. Independently integrate the relevant M4 backend APIs, and host M5 organizer-side interfaces. |
-| **M3 — Attendee application and booking** | Implement and test event discovery, search, filters, event details, ticket selection, booking, mock checkout, My Bookings, ticket display and cancellation. Independently integrate M4 booking APIs and host the QR and M5 attendee-side components. |
-| **M4 — Backend documentation only** | No frontend implementation, frontend integration, support, UI testing or troubleshooting. Document the booking, inventory and check-in APIs implemented in Phase 1. |
+| **M2 — Organizer application and QR** | Implement and test organizer event management, ticket types, booking and attendee lists, manual and QR check-in, and the QR scanner. Independently integrate the relevant M4 backend APIs, and host M5 organizer-side interfaces. |
+| **M3 — Attendee discovery and booking creation** | Implement and test discovery, search, filters, event details, ticket selection, booking creation and mock checkout. Integrate the relevant M4 booking APIs. |
+| **M4 — Attendee booking management** | Implement and test My Bookings, Booking Details, cancellation, My Tickets and QR Display. Integrate the relevant M4 booking and ticket APIs. |
 | **M5 — Feedback and AI interfaces** | Implement and test ratings, comments, attendee and organizer flags, no-show interfaces and event-specific AI comment summaries. Integrate the relevant backend endpoints and provide components to M2 and M3. |
 
-Each UI owner is responsible for their own API integration, validation, loading and error states, and tests. M2 and M3 independently integrate and test M4's existing booking and check-in endpoints. M1 coordinates the final integration without taking over other members' modules.
+Each UI owner is responsible for their own API integration, validation, loading and error states, and tests. M3 and M4 independently integrate and test M4's existing booking and check-in endpoints. M1 coordinates the final integration without taking over other members' modules.
 
 ### API documentation
 
@@ -111,8 +111,7 @@ M2 consolidates the collections and checks coverage and duplicates. M1 documents
 
 - **Manual check-in is mandatory.** M2 provides a **Mark as Used** action in the Organizer application's attendee/ticket list.
 - M4 checks event ownership, event and booking status, ticket identity and unused state before marking a ticket used. Repeated or simultaneous check-in attempts cannot use a ticket twice.
-- **QR check-in is optional bonus functionality.** M2 encodes a secure, verifiable reference to each M4-issued ticket, provides the QR display component, and implements the scanner/verification adapter.
-- M3 hosts the reusable QR display component in the Attendee application. QR payloads must not expose attendee credentials.
+- **QR check-in is optional bonus functionality.** M2 encodes a secure, verifiable reference to each M4-issued ticket and implements the scanner/verification adapter. M4 owns the attendee QR display. QR payloads must not expose attendee credentials.
 - Both manual and QR check-in use M4's authoritative check-in operation. A QR scan is successful only after that operation confirms the ticket was marked as used.
 
 ### Ratings, comments and flags
@@ -143,7 +142,7 @@ The repository contains two React applications, a shared Express backend, and pr
 ```text
 apps/
   organizer-web/              Organizer application (M1 authentication; M2 organizer/QR UI; M5 flags)
-  attendee-web/               Attendee application (M1 authentication; M3 discovery/booking UI; M2 QR display; M5 feedback)
+  attendee-web/               Attendee application (M1 authentication; M3 discovery/booking creation; M4 booking management/tickets/QR display; M5 feedback)
 server/
   src/models/                 Canonical MongoDB models (M1)
   src/modules/auth/           Authentication (M1)
@@ -159,7 +158,7 @@ docs/
 fixtures/                     Sample cross-module API responses
 ```
 
-M2 owns the QR backend and reusable QR interface. Shared application entry points and cross-module components are connected during frontend integration.
+M2 owns the QR backend and organizer scanner interface. M4 owns the attendee QR display. Shared application entry points and cross-module components are connected during frontend integration.
 
 ## Current development status
 
@@ -216,7 +215,7 @@ Run end-to-end checks separately after frontend integration. See [START_HERE.md]
 
 Feature work is developed in the existing feature branches and integrated through `integration` after review. The `main` branch remains separate; unfinished backend or frontend changes are not promoted to `main` through documentation updates.
 
-M1 maintains shared authentication, frontend foundations, final integration and deployment. M2 owns the Organizer application and QR interfaces. M3 owns the Attendee application and booking UI. M5 owns feedback and AI interfaces. M4 has no frontend responsibilities. Each member owns the testing and integration of their assigned UI components.
+M1 maintains shared authentication, frontend foundations, final integration and deployment. M2 owns the Organizer application and organizer QR interfaces. M3 owns Attendee discovery, booking creation and mock checkout. M4 owns My Bookings, Booking Details, cancellation, My Tickets and QR Display. M5 owns feedback and AI interfaces. Each member owns the testing and integration of their assigned UI components.
 
 All five members prepare their assigned Postman API documentation; M2 compiles the final collection. Shared model, authorization and API behavior changes must be communicated and tested across the affected modules.
 
