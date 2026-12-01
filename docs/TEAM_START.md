@@ -17,7 +17,7 @@ Every member completes their assigned backend and tests it before the team begin
 - Branch: `feature/m1-foundation`.
 - Backend: `server/src/modules/auth/`, `server/src/models/`, `server/src/shared/`, configuration and API/schema documentation.
 - Complete/verify register and login for both roles, JWT checks, backend role authorization, ownership-sensitive shared guards, local setup and error handling.
-- Maintain `docs/api-contract/openapi.yaml`, `ENDPOINT-OWNERS.md` and examples; coordinate reviews and backend integration.
+- Document Auth APIs; coordinate reviews and backend integration.
 - Do not implement other members' event, booking or feedback business APIs.
 
 ### M2 — Organizer events, ticket types and QR adapter
@@ -27,6 +27,7 @@ Every member completes their assigned backend and tests it before the team begin
 - Implement owned Event create/edit/cancel, organizer events list and TicketType create operations.
 - Only the event owner can update/cancel. Ticket-type name, price and capacity must be valid; changing capacity must not violate live allocations, including simultaneous booking attempts.
 - **QR bonus:** encode/verifiably decode M4-issued opaque ticket references. QR generation, display and scanning belong to M2, but M4 performs the final check-in decision. M2 may use contract-compatible fixture tickets until M4 backend is integrated.
+- Document Events/Ticket Types/QR APIs and coordinate the team's API documentation.
 - Do not issue Bookings or Tickets, change stock counters, decide a ticket's used state or implement M5 flags.
 
 ### M3 — Attendee event discovery
@@ -36,15 +37,17 @@ Every member completes their assigned backend and tests it before the team begin
 - Implement event listing, event details, keyword search, category and date filtering using shared Event and TicketType models.
 - Display prices, event status and ticket-type availability; do not assume displayed stock guarantees successful checkout.
 - Use fixture events until M2's backend is integrated. Do not implement M4 booking business logic or M5 feedback endpoints.
+- Document Discovery APIs.
 
 ### M4 — Booking, inventory, tickets and check-in backend
 
 - Branch: `feature/m4-booking` (**the actual existing GitHub branch name**).
 - Backend: `server/src/modules/booking/`.
 - Implement simulated checkout, Booking/Ticket issuance, protected inventory updates, attendee booking history/cancellation, organizer booking/attendee list, and one-time check-in.
-- Both manual and QR check-in call `POST /api/tickets/check-in` using a ticket-specific `ticketCode`. M4 enforces event ownership, event/booking validity, ticket association and used status; M4 does **not** build QR images, scanners, or frontend pages.
+- Both manual and QR check-in call `POST /api/tickets/check-in` using a ticket-specific `ticketCode`. M4 enforces event ownership, event/booking validity, ticket association and used status; M4 does **not** build QR images or scanners.
 - Enforce the no-overbooking rule under simultaneous requests with database-safe transactions/conditional updates, and coordinate event cancellation/capacity changes with M2.
 - Test stock restoration exactly once and invalid, duplicate, cancelled and unauthorized check-in requests.
+- Document Booking/Check-in APIs.
 
 ### M5 — Ratings, comments, flags and AI
 
@@ -53,15 +56,16 @@ Every member completes their assigned backend and tests it before the team begin
 - Implement create/get ratings, create/get comments, attendee reports of organizers, organizer no-show reports, and event-comment AI summary.
 - Attendee reasons: `cancelled_without_notice`, `misrepresented_event` (record allegations; no automatic verdict). Organizer `no_show` requires own uncancelled event, a genuine non-cancelled attendee booking, the event to have started, and **no used tickets across any non-cancelled booking for that attendee/event**.
 - AI summary uses comments of the requested event only; no-comments and provider-error states must be handled. Provider API keys remain on the backend.
+- Document Feedback/AI APIs.
 
 ## Phase 2 — Frontend after backend sign-off
 
 | Member | UI responsibilities |
 |---|---|
 | M1 | Registration, login, role-based access and session handling in both applications; coordinate final integration |
-| M2 | Organizer application: event management, ticket-type forms, attendee/booking lists, **manual Mark as Used**, QR scanner and reusable attendee ticket QR display component |
-| M3 | Attendee application: event list/details, search, date/category filters, ticket selection, simulated checkout, My Bookings, cancellation; host M2's QR component |
-| M4 | **No independent frontend deliverable**; provide booking/check-in API examples, fixtures, integration help and tests |
+| M2 | Organizer application: event management, ticket-type forms, attendee/booking lists, **manual Mark as Used** and QR scanner |
+| M3 | Attendee application: event discovery, event details, search, date/category filters, ticket selection, booking creation and mock checkout |
+| M4 | Attendee booking experience: My Bookings, Booking Details, cancellation, My Tickets and QR Display; provide booking/check-in integration help and tests |
 | M5 | Reusable attendee ratings/comments/AI summary and both flagging UIs, mounted in M2/M3-owned screens |
 
 ## GitHub workflow

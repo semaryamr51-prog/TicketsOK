@@ -6,7 +6,7 @@
 ## Implemented behavior
 - [ ] Feature works with mock dependencies or integrated API
 - [ ] Correct role/ownership checks implemented
-- [ ] API response matches canonical OpenAPI contract
+- [ ] API responses match the documented behavior for the affected module
 - [ ] No shared M1 model changed without an approved contract-change issue
 
 ## Evidence

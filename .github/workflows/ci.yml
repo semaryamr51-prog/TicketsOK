@@ -18,7 +18,3 @@ jobs:
         run: npm test
       - name: Frontend builds
         run: npm run build
-      - name: Install PyYAML
-        run: python3 -m pip install PyYAML
-      - name: Validate OpenAPI YAML
-        run: python3 -c "import yaml; d=yaml.safe_load(open('docs/api-contract/openapi.yaml')); assert d['openapi']=='3.0.3' and len(d['paths'])>=10"
