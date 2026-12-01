@@ -80,7 +80,7 @@ Backend tests create disposable local MongoDB replica sets and ignore applicatio
 ## Team development
 
 - Backend-first work assignments: `docs/TEAM_START.md`.
-- API definitions: `docs/api-contract/openapi.yaml` and `ENDPOINT-OWNERS.md`.
+- API documentation: M1 documents Auth, M2 documents Events/Ticket Types/QR and coordinates documentation, M3 documents Discovery, M4 documents Booking/Check-in, and M5 documents Feedback/AI.
 - Database design: `docs/database-schema/ERD.md`.
 - Feature PRs target `integration`, with a reviewed final release merge into `main`.
 - Actual existing M4 branch: `feature/m4-booking`.

@@ -2,30 +2,6 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
-import { readFileSync } from 'node:fs';
-import YAML from 'yaml';
-import Ajv from 'ajv';
-import addFormats from 'ajv-formats';
-
-const contract = YAML.parse(readFileSync(new URL('../../docs/api-contract/openapi.yaml', import.meta.url), 'utf8'));
-const ajv = new Ajv({ strict: false, allErrors: true });
-addFormats(ajv);
-const responseValidators = new Map();
-
-function validateResponse(path, method, status, body) {
-  const pathname = path.split('?')[0];
-  const entry = Object.entries(contract.paths).find(([template]) => new RegExp(`^${template.replace(/\{[^}]+\}/g, '[^/]+')}$`).test(pathname));
-  assert.ok(entry, `Undocumented path: ${pathname}`);
-  const operation = entry[1][method.toLowerCase()];
-  assert.ok(operation, `Undocumented operation: ${method} ${pathname}`);
-  const response = operation.responses[String(status)];
-  assert.ok(response, `Undocumented status: ${method} ${entry[0]} ${status}`);
-  const schema = response.content?.['application/json']?.schema;
-  if (!schema) return;
-  if (!responseValidators.has(schema)) responseValidators.set(schema, ajv.compile({ ...schema, components: contract.components }));
-  const validate = responseValidators.get(schema);
-  assert.ok(validate(body), `${method} ${entry[0]} ${status}: ${JSON.stringify(validate.errors)}`);
-}
 
 process.env.JWT_SECRET ||= 'integration-test-secret-value-32-chars-min';
 
@@ -50,7 +26,6 @@ async function api(path, { method = 'GET', token, body } = {}) {
   } catch {
     parsed = text;
   }
-  validateResponse(path, method, res.status, parsed);
   return { status: res.status, body: parsed };
 }
 
