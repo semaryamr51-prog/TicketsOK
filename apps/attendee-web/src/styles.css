@@ -1,1 +1,31 @@
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Arial;background:#f5f7fa;color:#142339}.shell{min-height:100vh;display:flex;flex-direction:column}header{padding:18px max(24px,8vw);background:#13283f;color:white;display:flex;justify-content:space-between;align-items:center}header small{display:block;color:#b4c7db;margin-top:4px}.brand{font-weight:800;letter-spacing:.07em}.tag{border:1px solid #5c7892;border-radius:18px;padding:6px 12px;font-size:12px}main{display:grid;place-items:center;flex:1;padding:32px 16px}.card{width:min(620px,100%);border:1px solid #d7e1e9;background:white;border-radius:14px;padding:32px;box-shadow:0 10px 30px #14233909}h1{margin:0 0 14px;font-size:28px}p{color:#486071;line-height:1.55}form{display:grid;gap:14px;margin-top:24px}label{display:grid;gap:6px;font-size:14px;font-weight:650}input{padding:13px;border:1px solid #bbcbd7;border-radius:8px;font:inherit}button{border:0;border-radius:8px;background:#006a75;color:white;padding:12px 15px;font:inherit;font-weight:650;cursor:pointer}button:disabled{opacity:.5;cursor:wait}button.secondary{background:#e7edf2;color:#13283f}.link{background:transparent;color:#006a75;padding:12px 0}.card>.secondary{display:block;margin-top:12px}.error{color:#a32938}.flex{display:flex;align-items:center;justify-content:space-between;gap:10px}.placeholder{margin-top:22px;border:1px dashed #a7b8c6;border-radius:10px;padding:20px;background:#f8fafc}.placeholder h2{margin-top:0;font-size:19px}footer{text-align:center;color:#687b8d;font-size:12px;padding:18px}@media(max-width:600px){header{padding:18px}.tag{display:none}.card{padding:20px}.flex{flex-wrap:wrap}}
+.card.wide{width:min(900px,100%)}
+.nav{display:flex;align-items:center;gap:14px}
+.nav a{color:#dbe7f1;text-decoration:none;font-size:14px;font-weight:650}
+.nav a:hover{color:#fff;text-decoration:underline}
+.nav button{padding:8px 12px}
+.muted{color:#687b8d;font-size:14px;margin:4px 0}
+.notice{background:#e6f4f5;border:1px solid #9ccfd4;border-radius:8px;padding:12px;color:#0b4d54}
+.button-link{display:inline-block;margin-top:12px;background:#006a75;color:#fff;text-decoration:none;border-radius:8px;padding:10px 14px;font-weight:650;font-size:14px}
+.button-link.secondary{background:#e7edf2;color:#13283f}
+.booking-list{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:12px}
+.booking-row{display:flex;justify-content:space-between;gap:16px;border:1px solid #d7e1e9;border-radius:10px;padding:16px;background:#fbfdfe}
+.booking-title{font-weight:700;color:#13283f;text-decoration:none;font-size:16px}
+.booking-title:hover{text-decoration:underline}
+.booking-side{display:grid;gap:8px;justify-items:end;text-align:right;min-width:150px}
+.badge{display:inline-block;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+.badge-confirmed{background:#e3f4e8;color:#1c6b34}
+.badge-cancelled{background:#fbe4e7;color:#a32938}
+.badge-event{background:#fdf0da;color:#8a5a06}
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:20px 0}
+.detail-grid dt{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#687b8d;font-weight:700}
+.detail-grid dd{margin:4px 0 0;font-size:15px}
+.detail-grid code{font-size:12px;word-break:break-all}
+.ticket-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px}
+.ticket-row{display:flex;justify-content:space-between;gap:16px;align-items:center;border:1px solid #d7e1e9;border-radius:10px;padding:14px}
+.qr-slot{display:grid;gap:6px;justify-items:center;border:1px dashed #a7b8c6;border-radius:8px;padding:12px;background:#f8fafc;min-width:180px}
+.ticket-code{font-size:11px;word-break:break-all;max-width:170px;text-align:center;color:#13283f}
+button.danger{background:#a32938}
+.confirm-box{border:1px solid #e3b4bb;background:#fdf5f6;border-radius:10px;padding:16px;margin-top:12px}
+h2{font-size:20px;margin:26px 0 0}
+@media(max-width:600px){.booking-row,.ticket-row{flex-direction:column;align-items:flex-start}.booking-side{justify-items:start;text-align:left}}
