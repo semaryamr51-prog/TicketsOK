@@ -166,7 +166,11 @@ export const getMyBookings = asyncHandler(async (req, res) => {
   // 1. Find bookings belonging to the current attendee.
   const bookings = await Booking.find({
     attendeeId: req.user._id
-  }).sort({ createdAt: -1 }).lean();
+  })
+    .sort({ createdAt: -1 })
+    .populate({ path: 'eventId', select: 'title startsAt venue status' })
+    .populate({ path: 'ticketTypeId', select: 'name pricePiasters' })
+    .lean();
 
   // 2. Get all booking IDs.
   const bookingIds = bookings.map((booking) => booking._id);
@@ -195,22 +199,46 @@ export const getMyBookings = asyncHandler(async (req, res) => {
     });
   }
 
-  // 5. Build the response.
-  const items = bookings.map((booking) => ({
-    id: String(booking._id),
-    attendeeId: String(booking.attendeeId),
-    eventId: String(booking.eventId),
-    ticketTypeId: String(booking.ticketTypeId),
-    quantity: booking.quantity,
-    unitPricePiasters: booking.unitPricePiasters,
-    totalPiasters: booking.totalPiasters,
-    status: booking.status,
-    checkoutMethod: booking.checkoutMethod,
-    tickets: ticketsByBooking.get(String(booking._id)) || []
-  }));
+  // 5. Build the response. eventId and ticketTypeId are populated above, so
+  // read their _id and never String() the whole document.
+  const items = bookings.map((booking) => {
+    const event = booking.eventId;
+    const ticketType = booking.ticketTypeId;
+
+    return {
+      id: String(booking._id),
+      attendeeId: String(booking.attendeeId),
+      eventId: String(event?._id || event),
+      ticketTypeId: String(ticketType?._id || ticketType),
+      quantity: booking.quantity,
+      unitPricePiasters: booking.unitPricePiasters,
+      totalPiasters: booking.totalPiasters,
+      status: booking.status,
+      cancelledAt: booking.cancelledAt,
+      createdAt: booking.createdAt,
+      checkoutMethod: booking.checkoutMethod,
+      event: event && event._id
+        ? {
+            id: String(event._id),
+            title: event.title,
+            startsAt: event.startsAt,
+            venue: event.venue,
+            status: event.status
+          }
+        : null,
+      ticketType: ticketType && ticketType._id
+        ? {
+            id: String(ticketType._id),
+            name: ticketType.name
+          }
+        : null,
+      tickets: ticketsByBooking.get(String(booking._id)) || []
+    };
+  });
 
   res.status(200).json({ items });
 });
+
 // ==========================================
 // GET EVENT BOOKINGS (ORGANIZER)
 // ==========================================
