@@ -1,0 +1,210 @@
+{
+  "info": {
+    "_postman_id": "7a3c5f10-3b7e-4c1a-9d2e-0a3f00000003",
+    "name": "TICKETS OK - M3 Discovery",
+    "description": "M3 endpoints only: Events Discover and Event Details. Error shape: { error: { code, message } }.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000", "type": "string" },
+    { "key": "eventId", "value": "68ae00000000000000000001", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "List Events",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Content-Type is JSON', function () { pm.response.to.have.header('Content-Type'); pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); });",
+              "const body = pm.response.json();",
+              "pm.test('Body has items array', function () { pm.expect(body).to.have.property('items').that.is.an('array'); });",
+              "pm.test('Each item matches event schema', function () {",
+              "  body.items.forEach(function (e) {",
+              "    pm.expect(e).to.have.property('pricePiasters').that.is.a('number');",
+              "    pm.expect(e.pricePiasters).to.be.at.least(0);",
+              "    pm.expect(e).to.have.property('capacity').that.is.a('number');",
+              "    pm.expect(e).to.have.property('soldCount').that.is.a('number');",
+              "    pm.expect(e.soldCount).to.be.at.most(e.capacity);",
+              "    pm.expect(e).to.have.property('status').that.is.a('string');",
+              "  });",
+              "});",
+              "if (body.items.length) { pm.collectionVariables.set('eventId', body.items[0].id || body.items[0]._id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/events?search=jazz&category=music&date=2026-12-20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "events"],
+          "query": [
+            { "key": "search", "value": "jazz", "description": "Optional. Free-text match on title/venue.", "disabled": false },
+            { "key": "category", "value": "music", "description": "Optional. Event category.", "disabled": false },
+            { "key": "date", "value": "2026-12-20", "description": "Optional. ISO date YYYY-MM-DD.", "disabled": false }
+          ]
+        },
+        "description": "Public discovery listing. All query params optional and combinable."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?search=jazz&category=music&date=2026-12-20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events"],
+              "query": [
+                { "key": "search", "value": "jazz" },
+                { "key": "category", "value": "music" },
+                { "key": "date", "value": "2026-12-20" }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+          "cookie": [],
+          "body": "{\n  \"items\": [\n    {\n      \"id\": \"68ae00000000000000000001\",\n      \"title\": \"Cairo Jazz Night\",\n      \"category\": \"music\",\n      \"venue\": \"Cairo Opera House\",\n      \"startsAt\": \"2026-12-20T18:00:00.000Z\",\n      \"pricePiasters\": 25000,\n      \"capacity\": 200,\n      \"soldCount\": 42,\n      \"status\": \"PUBLISHED\"\n    }\n  ]\n}"
+        },
+        {
+          "name": "200 OK - Empty result",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?search=nomatch",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events"],
+              "query": [{ "key": "search", "value": "nomatch" }]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+          "cookie": [],
+          "body": "{\n  \"items\": []\n}"
+        },
+        {
+          "name": "400 VALIDATION_ERROR",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?date=not-a-date",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events"],
+              "query": [{ "key": "date", "value": "not-a-date" }]
+            }
+          },
+          "status": "Bad Request",
+          "code": 400,
+          "_postman_previewlanguage": "json",
+          "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+          "cookie": [],
+          "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"date must be a valid ISO date (YYYY-MM-DD).\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get Event Details",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const e = body.event || body;",
+              "pm.test('Event has required schema fields', function () {",
+              "  pm.expect(e).to.have.property('pricePiasters').that.is.a('number');",
+              "  pm.expect(e).to.have.property('capacity').that.is.a('number');",
+              "  pm.expect(e).to.have.property('soldCount').that.is.a('number');",
+              "  pm.expect(e).to.have.property('status').that.is.a('string');",
+              "});",
+              "pm.test('soldCount does not exceed capacity', function () { pm.expect(e.soldCount).to.be.at.most(e.capacity); });",
+              "pm.test('Event id matches requested eventId', function () { pm.expect(String(e.id || e._id)).to.eql(pm.collectionVariables.get('eventId')); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/events/{{eventId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "events", "{{eventId}}"]
+        },
+        "description": "Single event detail. Used by Event Details page and Ticket Selection."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "{{eventId}}"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+          "cookie": [],
+          "body": "{\n  \"id\": \"68ae00000000000000000001\",\n  \"title\": \"Cairo Jazz Night\",\n  \"description\": \"An evening of live jazz.\",\n  \"category\": \"music\",\n  \"venue\": \"Cairo Opera House\",\n  \"startsAt\": \"2026-12-20T18:00:00.000Z\",\n  \"pricePiasters\": 25000,\n  \"capacity\": 200,\n  \"soldCount\": 42,\n  \"status\": \"PUBLISHED\"\n}"
+        },
+        {
+          "name": "400 VALIDATION_ERROR",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/not-an-object-id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "not-an-object-id"]
+            }
+          },
+          "status": "Bad Request",
+          "code": 400,
+          "_postman_previewlanguage": "json",
+          "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+          "cookie": [],
+          "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"eventId must be a valid identifier.\"\n  }\n}"
+        },
+        {
+          "name": "404 NOT_FOUND",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/68ae000000000000000000ff",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "68ae000000000000000000ff"]
+            }
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+          "cookie": [],
+          "body": "{\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Event not found.\"\n  }\n}"
+        }
+      ]
+    }
+  ]
+}
