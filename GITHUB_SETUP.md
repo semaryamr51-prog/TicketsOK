@@ -36,7 +36,7 @@ For M1, for example:
 git switch feature/m1-foundation
 # Edit only approved M1 documentation or module files.
 git status
-git add docs/api-contract/ docs/database-schema/ERD.md docs/TEAM_START.md
+git add docs/database-schema/ERD.md docs/TEAM_START.md
 git diff --cached --stat
 git commit -m "docs: synchronize shared contracts and module ownership"
 git push origin feature/m1-foundation
@@ -48,7 +48,7 @@ Choose the actual paths you changed for each commit. Review `git diff --cached` 
 
 - Open feature PRs with **base = `integration`** and **compare = the member's feature branch**.
 - Describe changed APIs, affected modules, tests and any contract differences. Ask another team member to review before merging.
-- M1 coordinates shared-model and API-contract updates. Resolve incompatible changes with the affected owners before integration.
+- M1 coordinates shared-model updates and backend integration. M2 coordinates API documentation: M1 documents Auth, M2 Events/Ticket Types/QR, M3 Discovery, M4 Booking/Check-in, and M5 Feedback/AI. Resolve incompatible changes with the affected owners before integration.
 - Complete and test all members' backend modules first. Then build and integrate Phase 2 frontend modules.
 - After full end-to-end QA and documentation review, the team merges the approved `integration` release into `main` and M1 coordinates deployment.
 

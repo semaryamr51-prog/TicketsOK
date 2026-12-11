@@ -6,7 +6,7 @@ Five members. One GitHub repository. Two separate web applications (Organizer an
 
 Before independent feature implementation, M1 maintains the canonical models in `server/src/models/`, documents API contracts and authentication conventions, and checks that all team members can run the starter project. Feature modules must reuse the shared IDs, statuses and error format. Shared-model changes require a reviewed contract update.
 
-**Current repository status:** the inspected baseline includes shared models, authentication backend and starter auth screens. The M2–M5 feature routers are placeholders, not finished endpoints. Actual MongoDB integration tests and cross-module tests remain necessary.
+Backend routers share the canonical models and middleware. Backend tests use disposable replica sets; development deployment, live provider configuration and cross-application behavior require environment verification.
 
 ## Phase 1 — Backend first
 
@@ -17,13 +17,14 @@ Every member completes their assigned backend and tests it before the team begin
 - Branch: `feature/m1-foundation`.
 - Backend: `server/src/modules/auth/`, `server/src/models/`, `server/src/shared/`, configuration and API/schema documentation.
 - Complete/verify register and login for both roles, JWT checks, backend role authorization, ownership-sensitive shared guards, local setup and error handling.
-- Maintain `docs/api-contract/openapi.yaml`, `ENDPOINT-OWNERS.md` and examples; coordinate reviews and backend integration.
+- Document Auth APIs and authentication conventions; coordinate reviews and backend integration.
 - Do not implement other members' event, booking or feedback business APIs.
 
 ### M2 — Organizer events, ticket types and QR adapter
 
 - Branch: `feature/m2-organizer`.
 - Backend: `server/src/modules/events/`; QR-specific backend code belongs to M2 in an agreed isolated service/module.
+- Document Events/Ticket Types/QR APIs and coordinate API documentation across the team.
 - Implement owned Event create/edit/cancel, organizer events list and TicketType create operations.
 - Only the event owner can update/cancel. Ticket-type name, price and capacity must be valid; changing capacity must not violate live allocations, including simultaneous booking attempts.
 - **QR bonus:** encode/verifiably decode M4-issued opaque ticket references. QR generation, display and scanning belong to M2, but M4 performs the final check-in decision. M2 may use contract-compatible fixture tickets until M4 backend is integrated.
@@ -33,6 +34,7 @@ Every member completes their assigned backend and tests it before the team begin
 
 - Branch: `feature/m3-attendee`.
 - Backend: `server/src/modules/discovery/`.
+- Document Discovery APIs.
 - Implement event listing, event details, keyword search, category and date filtering using shared Event and TicketType models.
 - Display prices, event status and ticket-type availability; do not assume displayed stock guarantees successful checkout.
 - Use fixture events until M2's backend is integrated. Do not implement M4 booking business logic or M5 feedback endpoints.
@@ -41,6 +43,7 @@ Every member completes their assigned backend and tests it before the team begin
 
 - Branch: `feature/m4-booking` (**the actual existing GitHub branch name**).
 - Backend: `server/src/modules/booking/`.
+- Document Booking/Check-in APIs.
 - Implement simulated checkout, Booking/Ticket issuance, protected inventory updates, attendee booking history/cancellation, organizer booking/attendee list, and one-time check-in.
 - Both manual and QR check-in call `POST /api/tickets/check-in` using a ticket-specific `ticketCode`. M4 enforces event ownership, event/booking validity, ticket association and used status; M4 does **not** build QR images, scanners, or frontend pages.
 - Enforce the no-overbooking rule under simultaneous requests with database-safe transactions/conditional updates, and coordinate event cancellation/capacity changes with M2.
@@ -50,9 +53,9 @@ Every member completes their assigned backend and tests it before the team begin
 
 - Branch: `feature/m5-feedback-ai`.
 - Backend: `server/src/modules/feedback-ai/`.
+- Document Feedback/AI APIs.
 - Implement create/get ratings, create/get comments, attendee reports of organizers, organizer no-show reports, and event-comment AI summary.
-- Attendee reasons: `cancelled_without_notice`, `misrepresented_event` (record allegations; no automatic verdict). Organizer `no_show` requires own uncancelled event, a genuine non-cancelled attendee booking, completion/grace eligibility, and **no used tickets across any non-cancelled booking for that attendee/event**.
-- Agree the no-show grace interval with M1 before coding because the Event model has no end-time field.
+- Attendee reasons: `cancelled_without_notice`, `misrepresented_event` (record allegations; no automatic verdict). Organizer `no_show` requires own uncancelled event, a genuine non-cancelled attendee booking, the event to have started, and **no used tickets across any non-cancelled booking for that attendee/event**.
 - AI summary uses comments of the requested event only; no-comments and provider-error states must be handled. Provider API keys remain on the backend.
 
 ## Phase 2 — Frontend after backend sign-off

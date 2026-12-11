@@ -15,10 +15,10 @@ app.use(helmet());
 app.use(cors({ origin: config.origins }));
 app.use(express.json({ limit: '64kb' }));
 app.get('/api/health', (_, res) => res.json({ status: 'ok', project: 'tickets-ok', stage: 'foundation' }));
-app.use('/api/auth', authRouter);                  // M1
-app.use('/api', eventsRouter);                     // M2
-app.use('/api', discoveryRouter);                  // M3
-app.use('/api', bookingRouter);                    // M4
-app.use('/api', feedbackRouter);                   // M5
+app.use('/api/auth', authRouter);
+app.use('/api', eventsRouter);
+app.use('/api', discoveryRouter);
+app.use('/api', bookingRouter);
+app.use('/api', feedbackRouter);
 app.use(notFound);
 app.use(errorHandler);

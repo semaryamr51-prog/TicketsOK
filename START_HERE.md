@@ -5,7 +5,7 @@ This repository contains two separate React/Vite web applications and one shared
 ## Requirements
 
 - Node.js 22 or newer, npm and Git.
-- A **development** MongoDB Atlas database, with application credentials and appropriate network access.
+- A **development** MongoDB Atlas database or local MongoDB replica set, with transaction support.
 - VS Code or another editor.
 
 ## Install
@@ -36,7 +36,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 Do not upload `.env`, secret keys, access tokens, private MongoDB URIs or production data to GitHub.
 
-## Run the current starter
+## Run locally
 
 ```bash
 npm run dev
@@ -46,7 +46,7 @@ npm run dev
 - Attendee app: `http://localhost:5174`
 - Backend health: `http://localhost:4000/api/health`
 
-The starter contains M1 authentication and shared models. Other backend routers are placeholders until implemented by their owners; viewing a frontend shell does not mean the complete platform has been built.
+The shared backend provides authentication, event management, discovery, booking, check-in, feedback and summaries. No-show reports are eligible once the event has started, subject to ownership, confirmed booking and check-in checks. Summaries require server-only `SUMMARY_API_URL`, `SUMMARY_API_KEY` and `SUMMARY_MODEL` configuration; see [feedback configuration](server/src/modules/feedback-ai/README.md).
 
 **Optional development seed** (run only against a development database):
 
@@ -56,6 +56,18 @@ npm run seed -w server
 
 The seed script uses demonstration-only credentials defined in that script. Never run it on a production database.
 
+## Operator-assisted password recovery
+
+New registrations and recovered passwords use versioned scrypt hashes and retain the 8–128 character policy (JavaScript string length). Successful, unambiguous legacy bcrypt logins migrate automatically. Legacy inputs of 72 or more UTF-8 bytes require recovery because the stored bcrypt hash cannot safely identify the complete original password. Other legacy logins remain supported. Failed login responses give the same recovery guidance for unknown accounts and incorrect passwords.
+
+An authorized operator with database access must independently verify the account owner's identity through a trusted channel before resetting a password. Knowledge of a truncated legacy password alone is insufficient. Verify that `server/.env` targets the intended database, then run:
+
+```bash
+npm run recover-password -w server
+```
+
+The command requires an interactive terminal, an explicit identity-verification confirmation, and matching new passwords entered without echo. It does not accept passwords as command-line arguments. It updates only the selected account's password hash and rejects concurrent changes. There is no public password-reset endpoint. Existing access tokens retain their configured expiry; recovery does not revoke them. Arrange an authorized operator and a trusted recovery contact before deploying this login restriction to existing users.
+
 ## Automated checks
 
 ```bash
@@ -63,12 +75,12 @@ npm test
 npm run build
 ```
 
-Current tests and builds are only starter checks. Registration/login should also be tested against MongoDB, and the final team must test concurrency, booking cancellation, mandatory manual check-in, QR bonus, event flags, AI summaries and public deployment after integration.
+Backend tests create disposable local MongoDB replica sets and ignore application database URIs. They cover authentication, booking transactions, concurrency, cancellation, check-in and feedback. Provider failures are tested with local stubs. Actual development credentials, live providers, browser workflows and deployment require separate verification. The first test run may download a MongoDB binary.
 
 ## Team development
 
 - Backend-first work assignments: `docs/TEAM_START.md`.
-- API definitions: `docs/api-contract/openapi.yaml` and `ENDPOINT-OWNERS.md`.
+- API documentation: M1 documents Auth, M2 documents Events/Ticket Types/QR and coordinates documentation, M3 documents Discovery, M4 documents Booking/Check-in, and M5 documents Feedback/AI.
 - Database design: `docs/database-schema/ERD.md`.
 - Feature PRs target `integration`, with a reviewed final release merge into `main`.
 - Actual existing M4 branch: `feature/m4-booking`.

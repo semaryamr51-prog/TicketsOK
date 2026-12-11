@@ -8,13 +8,6 @@ import { Ticket } from '../../models/Ticket.js';
 import { TicketType } from '../../models/TicketType.js';
 
 import { AppError, asyncHandler } from '../../shared/errors.js';
-
-// ==========================================
-// EVENT FENCE
-// ==========================================
-// A booking or check-in must never commit on an event cancelled while the
-// transaction was running. Writing the event row inside the transaction forces
-// a write conflict against the organizer's conditional cancel.
 async function fencePublishedEvent(event, session) {
   const { matchedCount } = await Event.updateOne(
     { _id: event._id, status: 'published' },
@@ -31,10 +24,6 @@ async function fencePublishedEvent(event, session) {
   }
 }
 
-// ==========================================
-// CREATE BOOKING
-// ==========================================
-
 export const createBooking = asyncHandler(async (req, res) => {
   const { eventId, ticketTypeId, quantity } = req.body;
 
@@ -43,7 +32,6 @@ export const createBooking = asyncHandler(async (req, res) => {
 
   try {
     await session.withTransaction(async () => {
-      // 1. Find the event.
       const event = await Event.findById(eventId).session(session);
 
       if (!event) {
@@ -51,8 +39,6 @@ export const createBooking = asyncHandler(async (req, res) => {
       }
 
       await fencePublishedEvent(event, session);
-
-      // 2. Claim inventory atomically.
       const ticketType = await TicketType.findOneAndUpdate(
         {
           _id: ticketTypeId,
@@ -93,8 +79,6 @@ export const createBooking = asyncHandler(async (req, res) => {
           'Not enough tickets available'
         );
       }
-
-      // 3. Calculate booking total.
       const totalPiasters = ticketType.pricePiasters * quantity;
 
       if (!Number.isSafeInteger(totalPiasters)) {
@@ -104,8 +88,6 @@ export const createBooking = asyncHandler(async (req, res) => {
           'Booking total is outside the supported range'
         );
       }
-
-      // 4. Create the booking.
       const [booking] = await Booking.create(
         [{
           attendeeId: req.user._id,
@@ -119,8 +101,6 @@ export const createBooking = asyncHandler(async (req, res) => {
         }],
         { session }
       );
-
-      // 5. Generate one ticket per quantity.
       const ticketData = Array.from(
         { length: quantity },
         () => ({
@@ -132,7 +112,7 @@ export const createBooking = asyncHandler(async (req, res) => {
         })
       );
 
-const tickets = await Ticket.insertMany(ticketData, { session });
+      const tickets = await Ticket.insertMany(ticketData, { session });
       result = { booking, tickets };
     });
   } finally {
@@ -140,47 +120,33 @@ const tickets = await Ticket.insertMany(ticketData, { session });
   }
 
   res.status(201).json({
-  id: String(result.booking._id),
-  attendeeId: String(result.booking.attendeeId),
-  eventId: String(result.booking.eventId),
-  ticketTypeId: String(result.booking.ticketTypeId),
-  quantity: result.booking.quantity,
-  unitPricePiasters: result.booking.unitPricePiasters,
-  totalPiasters: result.booking.totalPiasters,
-  status: result.booking.status,
-  checkoutMethod: result.booking.checkoutMethod,
-  tickets: result.tickets.map((ticket) => ({
-    id: String(ticket._id),
-    bookingId: String(ticket.bookingId),
-    ticketCode: ticket.ticketCode,
-    status: ticket.status,
-    checkedInAt: ticket.checkedInAt
-  }))
+    id: String(result.booking._id),
+    attendeeId: String(result.booking.attendeeId),
+    eventId: String(result.booking.eventId),
+    ticketTypeId: String(result.booking.ticketTypeId),
+    quantity: result.booking.quantity,
+    unitPricePiasters: result.booking.unitPricePiasters,
+    totalPiasters: result.booking.totalPiasters,
+    status: result.booking.status,
+    checkoutMethod: result.booking.checkoutMethod,
+    tickets: result.tickets.map((ticket) => ({
+      id: String(ticket._id),
+      bookingId: String(ticket.bookingId),
+      ticketCode: ticket.ticketCode,
+      status: ticket.status,
+      checkedInAt: ticket.checkedInAt
+    }))
+  });
 });
-});
-// ==========================================
-// GET MY BOOKINGS
-// ==========================================
 
 export const getMyBookings = asyncHandler(async (req, res) => {
-  // 1. Find bookings belonging to the current attendee.
   const bookings = await Booking.find({
     attendeeId: req.user._id
-  })
-    .sort({ createdAt: -1 })
-    .populate({ path: 'eventId', select: 'title startsAt venue status' })
-    .populate({ path: 'ticketTypeId', select: 'name pricePiasters' })
-    .lean();
-
-  // 2. Get all booking IDs.
+  }).sort({ createdAt: -1 }).lean();
   const bookingIds = bookings.map((booking) => booking._id);
-
-  // 3. Find tickets belonging to these bookings.
   const tickets = await Ticket.find({
     bookingId: { $in: bookingIds }
   }).lean();
-
-  // 4. Group tickets by booking ID.
   const ticketsByBooking = new Map();
 
   for (const ticket of tickets) {
@@ -198,55 +164,24 @@ export const getMyBookings = asyncHandler(async (req, res) => {
       checkedInAt: ticket.checkedInAt
     });
   }
-
-  // 5. Build the response. eventId and ticketTypeId are populated above, so
-  // read their _id and never String() the whole document.
-  const items = bookings.map((booking) => {
-    const event = booking.eventId;
-    const ticketType = booking.ticketTypeId;
-
-    return {
-      id: String(booking._id),
-      attendeeId: String(booking.attendeeId),
-      eventId: String(event?._id || event),
-      ticketTypeId: String(ticketType?._id || ticketType),
-      quantity: booking.quantity,
-      unitPricePiasters: booking.unitPricePiasters,
-      totalPiasters: booking.totalPiasters,
-      status: booking.status,
-      cancelledAt: booking.cancelledAt,
-      createdAt: booking.createdAt,
-      checkoutMethod: booking.checkoutMethod,
-      event: event && event._id
-        ? {
-            id: String(event._id),
-            title: event.title,
-            startsAt: event.startsAt,
-            venue: event.venue,
-            status: event.status
-          }
-        : null,
-      ticketType: ticketType && ticketType._id
-        ? {
-            id: String(ticketType._id),
-            name: ticketType.name
-          }
-        : null,
-      tickets: ticketsByBooking.get(String(booking._id)) || []
-    };
-  });
+  const items = bookings.map((booking) => ({
+    id: String(booking._id),
+    attendeeId: String(booking.attendeeId),
+    eventId: String(booking.eventId),
+    ticketTypeId: String(booking.ticketTypeId),
+    quantity: booking.quantity,
+    unitPricePiasters: booking.unitPricePiasters,
+    totalPiasters: booking.totalPiasters,
+    status: booking.status,
+    checkoutMethod: booking.checkoutMethod,
+    tickets: ticketsByBooking.get(String(booking._id)) || []
+  }));
 
   res.status(200).json({ items });
 });
 
-// ==========================================
-// GET EVENT BOOKINGS (ORGANIZER)
-// ==========================================
-
 export const getEventBookings = asyncHandler(async (req, res) => {
   const { eventId } = req.params;
-
-  // 1. Find the event.
   const event = await Event.findById(eventId).lean();
 
   if (!event) {
@@ -256,8 +191,6 @@ export const getEventBookings = asyncHandler(async (req, res) => {
       'Event not found'
     );
   }
-
-  // 2. Verify event ownership.
   if (String(event.organizerId) !== String(req.user._id)) {
     throw new AppError(
       403,
@@ -265,8 +198,6 @@ export const getEventBookings = asyncHandler(async (req, res) => {
       'You are not the organizer of this event'
     );
   }
-
-  // 3. Find all bookings for this event.
   const bookings = await Booking.find({
     eventId: event._id
   })
@@ -276,16 +207,10 @@ export const getEventBookings = asyncHandler(async (req, res) => {
       select: 'fullName email role'
     })
     .lean();
-
-  // 4. Get all booking IDs.
   const bookingIds = bookings.map((booking) => booking._id);
-
-  // 5. Find all tickets belonging to these bookings.
   const tickets = await Ticket.find({
     bookingId: { $in: bookingIds }
   }).lean();
-
-  // 6. Group tickets by booking ID.
   const ticketsByBooking = new Map();
 
   for (const ticket of tickets) {
@@ -303,8 +228,6 @@ export const getEventBookings = asyncHandler(async (req, res) => {
       checkedInAt: ticket.checkedInAt
     });
   }
-
-  // 7. Build the response.
   const items = bookings.map((booking) => ({
     id: String(booking._id),
     attendeeId: String(booking.attendeeId?._id || booking.attendeeId),
@@ -330,9 +253,6 @@ export const getEventBookings = asyncHandler(async (req, res) => {
 
   res.status(200).json({ items });
 });
-// ==========================================
-// CANCEL BOOKING
-// ==========================================
 
 export const cancelBooking = asyncHandler(async (req, res) => {
   const session = await mongoose.startSession();
@@ -340,7 +260,6 @@ export const cancelBooking = asyncHandler(async (req, res) => {
 
   try {
     await session.withTransaction(async () => {
-      // 1. Find the booking owned by the current attendee.
       const booking = await Booking.findOne({
         _id: req.params.bookingId,
         attendeeId: req.user._id
@@ -361,8 +280,6 @@ export const cancelBooking = asyncHandler(async (req, res) => {
           'Booking is not confirmed'
         );
       }
-
-      // 2. Check event cancellation and start time.
       const event = await Event.findById(booking.eventId).session(session);
 
       if (!event) {
@@ -383,8 +300,6 @@ export const cancelBooking = asyncHandler(async (req, res) => {
           'Booking cannot be cancelled after the event starts'
         );
       }
-
-      // 3. Change booking status.
       const updatedBooking = await Booking.findOneAndUpdate(
         {
           _id: booking._id,
@@ -410,8 +325,6 @@ export const cancelBooking = asyncHandler(async (req, res) => {
           'Booking is no longer cancellable'
         );
       }
-
-      // 4. Invalidate all issued tickets.
       const ticketUpdate = await Ticket.updateMany(
         {
           bookingId: booking._id,
@@ -430,8 +343,6 @@ export const cancelBooking = asyncHandler(async (req, res) => {
           'One or more tickets are already used or invalid'
         );
       }
-
-      // 5. Restore inventory exactly once.
       const inventoryUpdate = await TicketType.updateOne(
         {
           _id: booking.ticketTypeId,
@@ -472,10 +383,6 @@ export const cancelBooking = asyncHandler(async (req, res) => {
   });
 });
 
-// ==========================================
-// CHECK IN TICKET
-// ==========================================
-
 export const checkInTicket = asyncHandler(async (req, res) => {
   const { ticketCode } = req.body;
 
@@ -484,7 +391,6 @@ export const checkInTicket = asyncHandler(async (req, res) => {
 
   try {
     await session.withTransaction(async () => {
-      // 1. Find ticket using its unique code.
       const ticket = await Ticket.findOne({
         ticketCode
       }).session(session);
@@ -496,8 +402,6 @@ export const checkInTicket = asyncHandler(async (req, res) => {
           'Ticket not found'
         );
       }
-
-      // 2. Find the associated confirmed booking.
       const booking = await Booking.findOne({
         _id: ticket.bookingId,
         eventId: ticket.eventId,
@@ -511,8 +415,6 @@ export const checkInTicket = asyncHandler(async (req, res) => {
           'Ticket does not belong to a confirmed booking'
         );
       }
-
-      // 3. Find the event and verify organizer ownership.
       const event = await Event.findById(ticket.eventId).session(session);
 
       if (!event) {
@@ -532,8 +434,6 @@ export const checkInTicket = asyncHandler(async (req, res) => {
       }
 
       await fencePublishedEvent(event, session);
-
-      // 4. Atomically change ticket from issued to used.
       const checkedInAt = new Date();
 
       const updatedTicket = await Ticket.findOneAndUpdate(
