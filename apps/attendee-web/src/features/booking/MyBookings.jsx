@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ApiError, fetchMyBookings } from './api.js';
 import { formatDateTime, formatMoney, shortId } from './format.js';
 
@@ -96,9 +95,9 @@ export default function MyBookings({ onSessionExpired }) {
         {bookings.map((booking) => (
           <li key={booking.id} className="booking-row">
             <div className="booking-main">
-              <Link className="booking-title" to={`/bookings/${booking.id}`}>
+              <a className="booking-title" href={`#/bookings/${booking.id}`}>
                 {booking.event?.title || 'Event unavailable'}
-              </Link>
+              </a>
               <p className="muted">
                 {formatDateTime(booking.event?.startsAt)}
                 {booking.event?.venue ? ` · ${booking.event.venue}` : ''}
@@ -111,9 +110,9 @@ export default function MyBookings({ onSessionExpired }) {
             <div className="booking-side">
               <BookingStatus booking={booking} />
               <strong>{formatMoney(booking.totalPiasters)}</strong>
-              <Link className="button-link" to={`/bookings/${booking.id}`}>
+              <a className="button-link" href={`#/bookings/${booking.id}`}>
                 View details
-              </Link>
+              </a>
             </div>
           </li>
         ))}

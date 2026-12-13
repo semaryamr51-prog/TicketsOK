@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
 import { ApiError, cancelBooking, fetchMyBookings } from './api.js';
 import { formatDateTime, formatMoney, isCancellable, ticketStatusLabel } from './format.js';
 import TicketQRSlot from './TicketQR.jsx';
 
-export default function BookingDetail({ onSessionExpired }) {
-  const { bookingId } = useParams();
+export default function BookingDetail({ bookingId, onSessionExpired }) {
   const [status, setStatus] = useState('loading');
   const [booking, setBooking] = useState(null);
   const [error, setError] = useState(null);
@@ -77,7 +75,7 @@ export default function BookingDetail({ onSessionExpired }) {
             Try again
           </button>
         )}
-        <Link className="button-link" to="/bookings">Back to My Bookings</Link>
+        <a className="button-link" href="#/bookings">Back to My Bookings</a>
       </section>
     );
   }
@@ -90,7 +88,7 @@ export default function BookingDetail({ onSessionExpired }) {
           <h2>Booking not found</h2>
           <p>This booking does not exist on your account, or the link is wrong.</p>
         </div>
-        <Link className="button-link" to="/bookings">Back to My Bookings</Link>
+        <a className="button-link" href="#/bookings">Back to My Bookings</a>
       </section>
     );
   }
@@ -101,7 +99,7 @@ export default function BookingDetail({ onSessionExpired }) {
     <section className="card wide">
       <div className="flex">
         <h1>{booking.event?.title || 'Event unavailable'}</h1>
-        <Link className="button-link secondary" to="/bookings">Back to My Bookings</Link>
+        <a className="button-link secondary" href="#/bookings">Back to My Bookings</a>
       </div>
 
       {notice && <p className="notice" role="status">{notice}</p>}
