@@ -1,0 +1,293 @@
+{
+  "info": {
+    "_postman_id": "7a3c5f10-3b7e-4c1a-9d2e-0a3f00000003",
+    "name": "TICKETS OK - M3 Discovery",
+    "description": "M3 endpoints only: Events Discover and Event Details. Price, capacity and soldCount live inside each ticketTypes object. Error shape: { error: { code, message } }.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000", "type": "string" },
+    { "key": "eventId", "value": "68ae00000000000000000001", "type": "string" },
+    {
+      "key": "ticketTypeId",
+      "value": "68ad00000000000000000001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "List Events",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Content-Type is JSON', function () { pm.response.to.have.header('Content-Type'); pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); });",
+              "const body = pm.response.json();",
+              "pm.test('Body has items array', function () { pm.expect(body).to.have.property('items').that.is.an('array'); });",
+              "pm.test('Each event has status and a ticketTypes array', function () {",
+              "  body.items.forEach(function (e) {",
+              "    pm.expect(e).to.have.property('status').that.is.a('string');",
+              "    pm.expect(e).to.have.property('ticketTypes').that.is.an('array');",
+              "  });",
+              "});",
+              "pm.test('Each ticketTypes object has id, name, pricePiasters, capacity and soldCount', function () {",
+              "  body.items.forEach(function (e) {",
+              "    e.ticketTypes.forEach(function (t) {",
+              "      pm.expect(t).to.have.property('id').that.is.a('string').and.is.not.empty;",
+              "      pm.expect(t).to.have.property('name').that.is.a('string').and.is.not.empty;",
+              "      pm.expect(t).to.have.property('pricePiasters').that.is.a('number');",
+              "      pm.expect(t.pricePiasters).to.be.at.least(0);",
+              "      pm.expect(t).to.have.property('capacity').that.is.a('number');",
+              "      pm.expect(t).to.have.property('soldCount').that.is.a('number');",
+              "      pm.expect(t.soldCount).to.be.at.most(t.capacity);",
+              "    });",
+              "  });",
+              "});",
+              "pm.test('Price, capacity and soldCount are not top-level event fields', function () {",
+              "  body.items.forEach(function (e) {",
+              "    pm.expect(e).to.not.have.property('pricePiasters');",
+              "    pm.expect(e).to.not.have.property('capacity');",
+              "    pm.expect(e).to.not.have.property('soldCount');",
+              "  });",
+              "});",
+              "if (body.items.length) { pm.collectionVariables.set('eventId', body.items[0].id || body.items[0]._id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/events?search=jazz&category=music&date=2026-12-20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "events"],
+          "query": [
+            {
+              "key": "search",
+              "value": "jazz",
+              "description": "Optional. Free-text match on title/venue.",
+              "disabled": false
+            },
+            {
+              "key": "category",
+              "value": "music",
+              "description": "Optional. Event category.",
+              "disabled": false
+            },
+            {
+              "key": "date",
+              "value": "2026-12-20",
+              "description": "Optional. ISO date YYYY-MM-DD.",
+              "disabled": false
+            }
+          ]
+        },
+        "description": "Public discovery listing. All query params optional and combinable."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?search=jazz&category=music&date=2026-12-20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events"],
+              "query": [
+                { "key": "search", "value": "jazz" },
+                { "key": "category", "value": "music" },
+                { "key": "date", "value": "2026-12-20" }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"items\": [\n    {\n      \"id\": \"68ae00000000000000000001\",\n      \"title\": \"Cairo Jazz Night\",\n      \"category\": \"music\",\n      \"venue\": \"Cairo Opera House\",\n      \"startsAt\": \"2026-12-20T18:00:00.000Z\",\n      \"status\": \"PUBLISHED\",\n      \"ticketTypes\": [\n        {\n          \"id\": \"68ad00000000000000000001\",\n          \"name\": \"General Admission\",\n          \"pricePiasters\": 25000,\n          \"capacity\": 200,\n          \"soldCount\": 42\n        },\n        {\n          \"id\": \"68ad00000000000000000002\",\n          \"name\": \"VIP\",\n          \"pricePiasters\": 60000,\n          \"capacity\": 50,\n          \"soldCount\": 50\n        }\n      ]\n    }\n  ]\n}"
+        },
+        {
+          "name": "200 OK - Empty result",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?search=nomatch",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events"],
+              "query": [{ "key": "search", "value": "nomatch" }]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"items\": []\n}"
+        },
+        {
+          "name": "400 VALIDATION_ERROR",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?date=not-a-date",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events"],
+              "query": [{ "key": "date", "value": "not-a-date" }]
+            }
+          },
+          "status": "Bad Request",
+          "code": 400,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"date must be a valid ISO date (YYYY-MM-DD).\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "Get Event Details",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+              "const body = pm.response.json();",
+              "const e = body.event || body;",
+              "pm.test('Event has id, status and a ticketTypes array', function () {",
+              "  pm.expect(e).to.have.property('id').that.is.a('string');",
+              "  pm.expect(e).to.have.property('status').that.is.a('string');",
+              "  pm.expect(e).to.have.property('ticketTypes').that.is.an('array');",
+              "});",
+              "pm.test('Each ticketTypes object has id, name, pricePiasters, capacity and soldCount', function () {",
+              "  e.ticketTypes.forEach(function (t) {",
+              "    pm.expect(t).to.have.property('id').that.is.a('string').and.is.not.empty;",
+              "    pm.expect(t).to.have.property('name').that.is.a('string').and.is.not.empty;",
+              "    pm.expect(t).to.have.property('pricePiasters').that.is.a('number');",
+              "    pm.expect(t.pricePiasters).to.be.at.least(0);",
+              "    pm.expect(t).to.have.property('capacity').that.is.a('number');",
+              "    pm.expect(t).to.have.property('soldCount').that.is.a('number');",
+              "  });",
+              "});",
+              "pm.test('soldCount does not exceed capacity in every ticketTypes object', function () {",
+              "  e.ticketTypes.forEach(function (t) { pm.expect(t.soldCount).to.be.at.most(t.capacity); });",
+              "});",
+              "pm.test('Price, capacity and soldCount are not top-level event fields', function () {",
+              "  pm.expect(e).to.not.have.property('pricePiasters');",
+              "  pm.expect(e).to.not.have.property('capacity');",
+              "  pm.expect(e).to.not.have.property('soldCount');",
+              "});",
+              "pm.test('Event id matches requested eventId', function () { pm.expect(String(e.id || e._id)).to.eql(pm.collectionVariables.get('eventId')); });",
+              "if (e.ticketTypes.length) { pm.collectionVariables.set('ticketTypeId', e.ticketTypes[0].id); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/events/{{eventId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "events", "{{eventId}}"]
+        },
+        "description": "Single event detail. Used by Event Details page and Ticket Selection."
+      },
+      "response": [
+        {
+          "name": "200 OK",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "{{eventId}}"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"id\": \"68ae00000000000000000001\",\n  \"title\": \"Cairo Jazz Night\",\n  \"description\": \"An evening of live jazz.\",\n  \"category\": \"music\",\n  \"venue\": \"Cairo Opera House\",\n  \"startsAt\": \"2026-12-20T18:00:00.000Z\",\n  \"status\": \"PUBLISHED\",\n  \"ticketTypes\": [\n    {\n      \"id\": \"68ad00000000000000000001\",\n      \"name\": \"General Admission\",\n      \"pricePiasters\": 25000,\n      \"capacity\": 200,\n      \"soldCount\": 42\n    },\n    {\n      \"id\": \"68ad00000000000000000002\",\n      \"name\": \"VIP\",\n      \"pricePiasters\": 60000,\n      \"capacity\": 50,\n      \"soldCount\": 50\n    }\n  ]\n}"
+        },
+        {
+          "name": "400 VALIDATION_ERROR",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/not-an-object-id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "not-an-object-id"]
+            }
+          },
+          "status": "Bad Request",
+          "code": 400,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"eventId must be a valid identifier.\"\n  }\n}"
+        },
+        {
+          "name": "404 NOT_FOUND",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/68ae000000000000000000ff",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "events", "68ae000000000000000000ff"]
+            }
+          },
+          "status": "Not Found",
+          "code": 404,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Event not found.\"\n  }\n}"
+        }
+      ]
+    }
+  ]
+}
