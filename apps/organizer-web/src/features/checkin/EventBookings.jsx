@@ -89,7 +89,7 @@ export default function EventBookings({ eventId }) {
   const typeNames = useMemo(() => new Map((event?.ticketTypes || []).map((type) => [type.id, type.name])), [event]);
   const bookings = useMemo(() => (bookingsState.data?.items || []).map((booking) => ({
     ...booking,
-    tickets: booking.tickets.map((ticket) => ({ ...ticket, ...(overrides[ticket.ticketCode] || {}) })),
+    tickets: (booking.tickets || []).map((ticket) => ({ ...ticket, ...(overrides[ticket.ticketCode] || {}) })),
   })), [bookingsState.data, overrides]);
 
   const filtered = useMemo(() => {

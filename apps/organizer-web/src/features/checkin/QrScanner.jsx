@@ -64,7 +64,8 @@ export default function QrScanner() {
       }
       try {
         const result = await request('/api/tickets/check-in', { method: 'POST', body: { ticketCode: resolved.ticketCode } });
-        record({ kind: 'success', title: 'Checked in', detail: `Ticket ${result.ticketCode.slice(0, 8)}... is now marked as used.` });
+        const who = [resolved.attendeeName, resolved.ticketTypeName].filter(Boolean).join(' - ');
+        record({ kind: 'success', title: who ? `${who} checked in` : 'Checked in', detail: `Ticket ${result.ticketCode.slice(0, 8)}... is now marked as used.` });
       } catch (error) {
         record({ kind: checkInTone(error), title: error.code === 'TICKET_ALREADY_USED' ? 'Already used' : 'Not accepted', detail: checkInErrorMessage(error) });
       }
@@ -83,6 +84,7 @@ export default function QrScanner() {
   }, [processPayload]);
 
   const stop = useCallback(() => {
+    lastRef.current = { text: '', at: 0 };
     window.clearTimeout(timerRef.current);
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
@@ -113,6 +115,7 @@ export default function QrScanner() {
   }, [handleDecoded]);
 
   async function start() {
+    lastRef.current = { text: '', at: 0 };
     setProblem('');
     if (!navigator.mediaDevices?.getUserMedia) {
       setPhase('unsupported');
