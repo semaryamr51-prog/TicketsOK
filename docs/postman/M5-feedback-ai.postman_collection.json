@@ -1,0 +1,1036 @@
+{
+  "info": {
+    "name": "Tickets OK - M5 Ratings, Comments, Flags, No-show and AI Summary",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Member 5 API area. Set the collection variables first: baseUrl, attendeeToken and organizerToken (from POST /api/auth/login), eventId, organizerId (the event's organizer), attendeeId and bookingId (a confirmed booking of that attendee for the event). Errors always have the shape { error: { code, message } }. The AI summary uses server-only settings SUMMARY_API_URL, SUMMARY_API_KEY and SUMMARY_MODEL; no provider key is ever sent by the client."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "attendeeToken",
+      "value": ""
+    },
+    {
+      "key": "organizerToken",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "organizerId",
+      "value": ""
+    },
+    {
+      "key": "attendeeId",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Ratings",
+      "item": [
+        {
+          "name": "List ratings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ratings"
+              ]
+            },
+            "description": "Public. Returns every rating of one event, oldest first. 404 EVENT_NOT_FOUND for an unknown event, 400 VALIDATION_ERROR for a malformed id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('items is a list', () => pm.expect(pm.response.json().items).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "ratings"
+                  ]
+                },
+                "description": "Public. Returns every rating of one event, oldest first. 404 EVENT_NOT_FOUND for an unknown event, 400 VALIDATION_ERROR for a malformed id."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"68ae00000000000000000101\",\n      \"eventId\": \"68ae00000000000000000011\",\n      \"attendeeId\": \"68ae00000000000000000021\",\n      \"score\": 4,\n      \"createdAt\": \"2027-02-02T12:00:00.000Z\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Rate event (attendee)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ratings"
+              ]
+            },
+            "description": "Attendee only. Body { score } must be a whole number 1-5; no other fields. One rating per attendee per event: a second attempt returns 409 CONFLICT. Organizer token returns 403 FORBIDDEN; no token returns 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('score saved', () => pm.expect(pm.response.json().score).to.eql(5));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{attendeeToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "ratings"
+                  ]
+                },
+                "description": "Attendee only. Body { score } must be a whole number 1-5; no other fields. One rating per attendee per event: a second attempt returns 409 CONFLICT. Organizer token returns 403 FORBIDDEN; no token returns 401.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"score\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"68ae00000000000000000102\",\n  \"eventId\": \"68ae00000000000000000011\",\n  \"attendeeId\": \"68ae00000000000000000021\",\n  \"score\": 5,\n  \"createdAt\": \"2027-02-02T12:01:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Rate event again (duplicate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ratings"
+              ]
+            },
+            "description": "Run after the previous request. Expected 409 CONFLICT.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is CONFLICT', () => pm.expect(pm.response.json().error.code).to.eql('CONFLICT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rate event with invalid score",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "ratings"
+              ]
+            },
+            "description": "Score 6 is rejected with 400 VALIDATION_ERROR.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Comments",
+      "item": [
+        {
+          "name": "List comments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "comments"
+              ]
+            },
+            "description": "Public. Returns the comments of one event only, oldest first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/comments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "comments"
+                  ]
+                },
+                "description": "Public. Returns the comments of one event only, oldest first."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"68ae00000000000000000201\",\n      \"eventId\": \"68ae00000000000000000011\",\n      \"attendeeId\": \"68ae00000000000000000021\",\n      \"text\": \"Great speakers, but the seats were uncomfortable.\",\n      \"createdAt\": \"2027-02-02T12:00:00.000Z\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add comment (attendee)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "comments"
+              ]
+            },
+            "description": "Attendee only. Body { text }: 1-2000 characters after trimming; no other fields.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Great speakers, but the seats were uncomfortable.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{attendeeToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/comments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "comments"
+                  ]
+                },
+                "description": "Attendee only. Body { text }: 1-2000 characters after trimming; no other fields.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"Great speakers, but the seats were uncomfortable.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"68ae00000000000000000202\",\n  \"eventId\": \"68ae00000000000000000011\",\n  \"attendeeId\": \"68ae00000000000000000021\",\n  \"text\": \"Great speakers, but the seats were uncomfortable.\",\n  \"createdAt\": \"2027-02-02T12:02:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add empty comment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/comments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "comments"
+              ]
+            },
+            "description": "Blank text is rejected with 400 VALIDATION_ERROR.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Flags",
+      "item": [
+        {
+          "name": "Attendee flags organizer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/flags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flags"
+              ]
+            },
+            "description": "Attendee only for this direction. reason must be cancelled_without_notice or misrepresented_event; details (1-1200 characters) is required; reportedUserId must be the event's organizer; an optional bookingId must belong to the attendee and event. Stored as the attendee's allegation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{organizerId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"attendee_to_organizer\",\n  \"reason\": \"misrepresented_event\",\n  \"details\": \"The venue was different from the one advertised.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{attendeeToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flags",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flags"
+                  ]
+                },
+                "description": "Attendee only for this direction. reason must be cancelled_without_notice or misrepresented_event; details (1-1200 characters) is required; reportedUserId must be the event's organizer; an optional bookingId must belong to the attendee and event. Stored as the attendee's allegation.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reportedUserId\": \"{{organizerId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"attendee_to_organizer\",\n  \"reason\": \"misrepresented_event\",\n  \"details\": \"The venue was different from the one advertised.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"68ae00000000000000000301\",\n  \"reporterId\": \"68ae00000000000000000021\",\n  \"reportedUserId\": \"68ae00000000000000000001\",\n  \"eventId\": \"68ae00000000000000000011\",\n  \"bookingId\": null,\n  \"direction\": \"attendee_to_organizer\",\n  \"reason\": \"misrepresented_event\",\n  \"details\": \"The venue was different from the one advertised.\",\n  \"createdAt\": \"2027-02-02T12:03:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Attendee flag without details",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/flags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flags"
+              ]
+            },
+            "description": "Missing explanation is rejected with 400 VALIDATION_ERROR.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{organizerId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"attendee_to_organizer\",\n  \"reason\": \"cancelled_without_notice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Attendee uses organizer reason",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/flags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flags"
+              ]
+            },
+            "description": "An attendee cannot send no_show: 400 VALIDATION_ERROR (reason and direction must match the role).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{organizerId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "No-show",
+      "item": [
+        {
+          "name": "Organizer flags no-show",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/flags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flags"
+              ]
+            },
+            "description": "Organizer who owns the event only (else 403 FORBIDDEN). Allowed when the event is published and its start time has passed, the attendee has a confirmed booking for the event (bookingId, if given, must be one of them), and none of their tickets is used or checked in. Otherwise 409 NO_SHOW_NOT_ELIGIBLE. details is optional (max 1200). Checks and saving run in one transaction.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{attendeeId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"bookingId\": \"{{bookingId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\",\n  \"details\": \"Did not arrive.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{organizerToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flags",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flags"
+                  ]
+                },
+                "description": "Organizer who owns the event only (else 403 FORBIDDEN). Allowed when the event is published and its start time has passed, the attendee has a confirmed booking for the event (bookingId, if given, must be one of them), and none of their tickets is used or checked in. Otherwise 409 NO_SHOW_NOT_ELIGIBLE. details is optional (max 1200). Checks and saving run in one transaction.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reportedUserId\": \"{{attendeeId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"bookingId\": \"{{bookingId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\",\n  \"details\": \"Did not arrive.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"68ae00000000000000000401\",\n  \"reporterId\": \"68ae00000000000000000001\",\n  \"reportedUserId\": \"68ae00000000000000000021\",\n  \"eventId\": \"68ae00000000000000000011\",\n  \"bookingId\": \"68ae00000000000000000031\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\",\n  \"details\": \"Did not arrive.\",\n  \"createdAt\": \"2027-02-02T12:04:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "No-show not eligible (example)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/flags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flags"
+              ]
+            },
+            "description": "Run against an event that has not started, a cancelled event, or an attendee with a checked-in ticket. Expected 409 NO_SHOW_NOT_ELIGIBLE with messages such as 'Event is cancelled or has not started' or 'Attendee has a checked-in ticket'.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{attendeeId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error code is NO_SHOW_NOT_ELIGIBLE', () => pm.expect(pm.response.json().error.code).to.eql('NO_SHOW_NOT_ELIGIBLE'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "409 Not eligible",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{organizerToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/flags",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "flags"
+                  ]
+                },
+                "description": "Run against an event that has not started, a cancelled event, or an attendee with a checked-in ticket. Expected 409 NO_SHOW_NOT_ELIGIBLE with messages such as 'Event is cancelled or has not started' or 'Attendee has a checked-in ticket'.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reportedUserId\": \"{{attendeeId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"NO_SHOW_NOT_ELIGIBLE\",\n    \"message\": \"Attendee has a checked-in ticket\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AI summary",
+      "item": [
+        {
+          "name": "Summarize event comments (attendee)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/comments/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "comments",
+                "summary"
+              ]
+            },
+            "description": "Attendee only, 10 requests per minute (429 when exceeded). Sends only this event's comments to the server-configured AI provider (Groq, openai/gpt-oss-120b). No comments: 200 with summary '' and provider 'none', and the AI is not called. 503 SUMMARY_UNAVAILABLE when the server is not configured or input exceeds 100,000 characters; 502 SUMMARY_PROVIDER_ERROR when the provider fails or times out (15 s)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('summary is for the requested event', () => pm.expect(pm.response.json().eventId).to.eql(pm.collectionVariables.get('eventId')));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{attendeeToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/comments/summary",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "comments",
+                    "summary"
+                  ]
+                },
+                "description": "Attendee only, 10 requests per minute (429 when exceeded). Sends only this event's comments to the server-configured AI provider (Groq, openai/gpt-oss-120b). No comments: 200 with summary '' and provider 'none', and the AI is not called. 503 SUMMARY_UNAVAILABLE when the server is not configured or input exceeds 100,000 characters; 502 SUMMARY_PROVIDER_ERROR when the provider fails or times out (15 s)."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"eventId\": \"68ae00000000000000000011\",\n  \"summary\": \"Attendees praised the speakers but found the seating uncomfortable.\",\n  \"provider\": \"openai/gpt-oss-120b\",\n  \"commentCount\": 2,\n  \"generatedAt\": \"2027-02-02T12:05:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Summary as organizer (forbidden)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/comments/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "comments",
+                "summary"
+              ]
+            },
+            "description": "Organizer token is rejected with 403 FORBIDDEN."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
