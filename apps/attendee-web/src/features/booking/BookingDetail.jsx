@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ApiError, cancelBooking, fetchMyBookings } from './api.js';
+import { ApiError, cancelBooking, fetchMyBookingsWithEvents } from './api.js';
 import { formatDateTime, formatMoney, isCancellable, ticketStatusLabel } from './format.js';
 import TicketQRSlot from './TicketQR.jsx';
 
@@ -18,7 +18,7 @@ export default function BookingDetail({ bookingId, onSessionExpired }) {
     setError(null);
 
     try {
-      const items = await fetchMyBookings();
+      const items = await fetchMyBookingsWithEvents();
       const found = items.find((item) => item.id === bookingId) || null;
       setBooking(found);
       setStatus(found ? 'ready' : 'missing');
@@ -101,6 +101,12 @@ export default function BookingDetail({ bookingId, onSessionExpired }) {
         <h1>{booking.event?.title || 'Event unavailable'}</h1>
         <a className="button-link secondary" href="#/bookings">Back to My Bookings</a>
       </div>
+
+      {booking.event?.id && (
+        <p>
+          <a className="button-link" href={`#/events/${booking.event.id}`}>View event page</a>
+        </p>
+      )}
 
       {notice && <p className="notice" role="status">{notice}</p>}
 

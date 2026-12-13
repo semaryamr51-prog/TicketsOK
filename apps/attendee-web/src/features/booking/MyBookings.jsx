@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ApiError, fetchMyBookings } from './api.js';
+import { ApiError, fetchMyBookingsWithEvents } from './api.js';
 import { formatDateTime, formatMoney, shortId } from './format.js';
 
 function BookingStatus({ booking }) {
@@ -23,7 +23,7 @@ export default function MyBookings({ onSessionExpired }) {
     setError(null);
 
     try {
-      const items = await fetchMyBookings();
+      const items = await fetchMyBookingsWithEvents();
       setBookings(items);
       setStatus('ready');
     } catch (err) {

@@ -1,21 +1,51 @@
 import React, { useEffect, useState } from 'react';
+import { useHashRoute, navigate } from './features/booking/useHashRoute.js';
+import { matchM4Route } from './features/booking/matchM4Route.js';
+import M4Routes from './features/booking/M4Routes.jsx';
+
 const ROLE = 'attendee';
 const API = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+const TOKEN_KEY = 'tickets_ok_access_token';
 const title = ROLE === 'organizer' ? 'Organizer' : 'Attendee';
+
+function storedToken() {
+  return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || '';
+}
+
 export default function App() {
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({ fullName: '', email: '', password: '' });
   const [user, setUser] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const hash = useHashRoute();
+  const route = matchM4Route(hash);
+
   useEffect(() => {
-    const token = sessionStorage.getItem('tickets_ok_access_token');
+    const token = storedToken();
     if (!token) return;
     fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (response) => { if (!response.ok) throw new Error('Session expired'); return response.json(); })
-      .then((data) => { if (data.user?.role === ROLE) setUser(data.user); else sessionStorage.removeItem('tickets_ok_access_token'); })
-      .catch(() => sessionStorage.removeItem('tickets_ok_access_token'));
+      .then((data) => {
+        if (data.user?.role === ROLE) setUser(data.user);
+        else {
+          sessionStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(TOKEN_KEY);
+        }
+      })
+      .catch(() => {
+        sessionStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(TOKEN_KEY);
+      });
   }, []);
+
+  const signOut = () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    setUser(null);
+    navigate('#/');
+  };
+
   const submit = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
     try {
@@ -25,12 +55,20 @@ export default function App() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
       if (data.user?.role !== ROLE) throw new Error('This account belongs to the other application');
-      sessionStorage.setItem('tickets_ok_access_token', data.accessToken);
+      sessionStorage.setItem(TOKEN_KEY, data.accessToken);
       setUser(data.user);
+      if (!matchM4Route(window.location.hash)) navigate('#/bookings');
     } catch (err) { setError(err.message || 'Request failed'); }
     finally { setBusy(false); }
   };
-  return <div className="shell"><header><div><span className="brand">TICKETS OK</span><small>Attendee Web Application</small></div><span className="tag">{title} Portal</span></header>
+
+  return <div className="shell"><header><div><span className="brand">TICKETS OK</span><small>Attendee Web Application</small></div>
+    {user ? <nav className="nav">
+      <a href="#/bookings">My Bookings</a>
+      <a href="#/tickets">My Tickets</a>
+      <button className="secondary" type="button" onClick={signOut}>Sign out</button>
+    </nav> : <span className="tag">{title} Portal</span>}
+  </header>
     <main>
       {!user ? <section className="card">
         <h1>{mode === 'login' ? `Sign in as ${title}` : `Create ${title} account`}</h1>
@@ -43,10 +81,12 @@ export default function App() {
           <button disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
         </form>
         <button className="link" onClick={()=>{setMode(mode==='login'?'register':'login');setError('');}}>{mode === 'login' ? 'Need an account? Register' : 'Already have an account? Sign in'}</button>
-      </section> : <section className="card">
-        <div className="flex"><h1>Hello, {user.fullName}</h1><button className="secondary" onClick={()=>{sessionStorage.removeItem('tickets_ok_access_token');setUser(null);}}>Sign out</button></div>
+      </section> : route ? <M4Routes onSessionExpired={signOut} /> : <section className="card wide">
+        <div className="flex"><h1>Hello, {user.fullName}</h1><button className="secondary" type="button" onClick={signOut}>Sign out</button></div>
         <p>Role: <strong>{user.role}</strong></p>
-        <div className="placeholder"><h2>Events</h2><p>Event discovery and ticket booking will be available here.</p></div>
+        <div className="placeholder"><h2>Events</h2><p>Event discovery lives in the discovery screens. Your bookings and tickets are in the menu above.</p></div>
+        <a className="button-link" href="#/bookings">My Bookings</a>
+        <a className="button-link secondary" href="#/tickets">My Tickets</a>
       </section>}
     </main><footer>Tickets OK · Checkout is simulated.</footer>
   </div>;
