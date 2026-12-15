@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
-import { apiRequest, ApiError } from '../../../shared/api.js';
+import { useNavigate, useParams } from 'react-router-dom';
+import { apiRequest, ApiError } from '../../../../shared/api.js';
 import { extractEvent, formatDate, formatPrice, errorMessage } from './eventUtils.js';
-import { navigate } from './useHashRoute.js';
+import { EventFeedback } from '../feedback/index.js';
 import './discovery.css';
 
-export default function EventDetails({ eventId }) {
+export default function EventDetails() {
+  const { eventId } = useParams();
+  const navigate = useNavigate();
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -28,7 +31,7 @@ export default function EventDetails({ eventId }) {
 
   return (
     <section className="m3-page" aria-live="polite">
-      <button type="button" className="tk-secondary-button" onClick={() => navigate('#/events')}>
+      <button type="button" className="tk-secondary-button" onClick={() => navigate('/events')}>
         ← Back to events
       </button>
 
@@ -37,7 +40,6 @@ export default function EventDetails({ eventId }) {
 
       {event && (
         <article className="m3-details">
-          {/* M5 widget mount slot: top banner (e.g. promotions, alerts) */}
           <div
             id="m5-widget-event-top"
             data-widget-slot="event-details-top"
@@ -62,12 +64,7 @@ export default function EventDetails({ eventId }) {
               <h2>About this event</h2>
               <p>{event.description || 'No description provided.'}</p>
 
-              {/* M5 widget mount slot: main content (e.g. weather, map, recommendations) */}
-              <div
-                id="m5-widget-event-main"
-                data-widget-slot="event-details-main"
-                data-event-id={event.id}
-              />
+              <EventFeedback eventId={event.id} organizerId={event.organizerId} />
             </div>
 
             <aside className="m3-details-side">
@@ -79,7 +76,7 @@ export default function EventDetails({ eventId }) {
                   {event.tickets.map((t) => (
                     <li key={t.id} className="m3-ticket-row">
                       <span>{t.name}</span>
-                      <strong>{formatPrice(t.price, t.currency)}</strong>
+                      <strong>{formatPrice(t.pricePiasters)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -87,13 +84,12 @@ export default function EventDetails({ eventId }) {
               <button
                 type="button"
                 className="tk-primary-button"
-                disabled={event.tickets.length === 0}
-                onClick={() => navigate(`#/events/${encodeURIComponent(event.id)}/checkout`)}
+                disabled={event.status === 'cancelled' || !event.tickets.some((t) => t.purchasable)}
+                onClick={() => navigate(`/events/${encodeURIComponent(event.id)}/checkout`)}
               >
                 Select tickets
               </button>
 
-              {/* M5 widget mount slot: sidebar (e.g. share, reviews, calendar) */}
               <div
                 id="m5-widget-event-sidebar"
                 data-widget-slot="event-details-sidebar"

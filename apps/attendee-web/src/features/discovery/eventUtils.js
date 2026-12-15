@@ -1,37 +1,67 @@
+export function buildEventsPath({ search, category, date } = {}) {
+  const params = new URLSearchParams();
+  const text = typeof search === "string" ? search.trim() : "";
+  if (text) params.set("search", text);
+  const cat = typeof category === "string" ? category.trim() : "";
+  if (cat && cat.toLowerCase() !== "all") params.set("category", cat);
+  const day = typeof date === "string" ? date.trim() : "";
+  if (day) params.set("date", day);
+  const query = params.toString();
+  return query ? `/api/events?${query}` : "/api/events";
+}
+
+function toCount(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function normalizeTicketType(raw = {}) {
+  const pricePiasters = toCount(raw.pricePiasters);
+  const capacity = toCount(raw.capacity);
+  const soldCount = toCount(raw.soldCount);
+  const remaining =
+    capacity !== null && soldCount !== null
+      ? Math.max(0, capacity - soldCount)
+      : toCount(raw.available);
+  return {
+    ...raw,
+    id: raw.id ?? raw.ticketTypeId ?? raw._id,
+    name: raw.name ?? "General",
+    pricePiasters,
+    capacity,
+    soldCount,
+    remaining,
+    purchasable: pricePiasters !== null && remaining !== null && remaining > 0,
+  };
+}
+
 export function normalizeEvent(raw = {}) {
-  const tickets = raw.ticketTypes || raw.tickets || raw.ticketCategories || [];
+  const tickets = (raw.ticketTypes || raw.tickets || []).map(normalizeTicketType);
+  const prices = tickets
+    .map((t) => t.pricePiasters)
+    .filter((p) => p !== null);
   return {
     ...raw,
     id: raw.id ?? raw.eventId ?? raw._id,
-    title: raw.title ?? raw.name ?? "Untitled event",
+    title: raw.title ?? "Untitled event",
     description: raw.description ?? "",
-    venue: raw.venue?.name ?? raw.venue ?? raw.location ?? "",
-    city: raw.city ?? raw.venue?.city ?? "",
+    venue: raw.venue ?? "",
     category: raw.category ?? "",
-    imageUrl: raw.imageUrl ?? raw.image ?? raw.coverImage ?? "",
-    startsAt:
-      raw.startsAt ?? raw.startDate ?? raw.date ?? raw.startTime ?? null,
-    tickets: tickets.map((t) => ({
-      ...t,
-      id: t.id ?? t.ticketTypeId ?? t._id,
-      name: t.name ?? t.title ?? "General",
-      price: Number(t.price ?? t.unitPrice ?? 0),
-      currency: t.currency ?? raw.currency ?? "USD",
-      available:
-        t.available ?? t.remaining ?? t.quantityAvailable ?? t.stock ?? null,
-    })),
+    imageUrl: raw.imageUrl ?? "",
+    startsAt: raw.startsAt ?? null,
+    tickets,
+    fromPricePiasters: prices.length ? Math.min(...prices) : null,
   };
 }
 
 export function extractEvents(data) {
-  const list = Array.isArray(data)
-    ? data
-    : (data?.events ?? data?.items ?? data?.data ?? []);
+  const list = Array.isArray(data) ? data : (data?.items ?? data?.events ?? []);
   return list.map(normalizeEvent);
 }
 
 export function extractEvent(data) {
-  return normalizeEvent(data?.event ?? data?.data ?? data);
+  return normalizeEvent(data?.event ?? data);
 }
 
 export function formatDate(value) {
@@ -48,17 +78,11 @@ export function formatDate(value) {
   });
 }
 
-export function formatPrice(amount, currency = "USD") {
-  const n = Number(amount) || 0;
-  if (n === 0) return "Free";
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-    }).format(n);
-  } catch {
-    return `${n.toFixed(2)} ${currency}`;
-  }
+export function formatPrice(pricePiasters) {
+  if (pricePiasters === null || pricePiasters === undefined || pricePiasters === "") return "Price unavailable";
+  const n = Number(pricePiasters);
+  if (!Number.isFinite(n)) return "Price unavailable";
+  return `${(n / 100).toFixed(2)} EGP`;
 }
 
 export function errorMessage(
