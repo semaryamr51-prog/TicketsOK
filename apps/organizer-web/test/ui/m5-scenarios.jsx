@@ -44,6 +44,7 @@ function reset(role) {
     bookings: [makeBooking()],
     flags: [],
     ratingError: null,
+    commentResponse: null,
     flagError: null,
     summaryError: null,
   };
@@ -83,6 +84,7 @@ window.fetch = async (url, options = {}) => {
   if (commentsMatch) {
     const eventId = decodeURIComponent(commentsMatch[1]);
     if (method === 'GET') return json(200, { items: state.comments[eventId] || [] });
+    if (state.commentResponse) return state.commentResponse;
     const comment = { id: 'c-new', eventId, attendeeId: state.user.id, text: body.text, createdAt: new Date(Date.now() + 1000).toISOString() };
     state.comments[eventId] = [...(state.comments[eventId] || []), comment];
     return json(201, comment);
@@ -131,6 +133,15 @@ async function submit(form) {
   if (!form) throw new Error('Expected form was not rendered');
   await act(async () => { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
   await flush();
+}
+async function postComment(value = 'New feedback') {
+  const field = document.querySelector('textarea[id^="fb-comment-text-"]');
+  await typeInto(field, value);
+  await submit(field.form);
+}
+function assertSummaryReset() {
+  if (!byText('.fb-ai button', 'Summarize comments') || document.querySelector('.fb-ai-result, .fb-ai [role="status"], .fb-ai [role="alert"]')) throw new Error('Stale summary state after posting');
+  if (calls.filter((call) => call.path.endsWith('/summary')).length !== 1) throw new Error('Posting triggered another summary request');
 }
 function Probe() {
   const { status } = useAuth();
@@ -255,13 +266,71 @@ window.__runM5 = async () => {
     if (document.querySelector('.fb-ai-result')) throw new Error('Empty event showed an AI result');
   });
 
-  await check('unconfigured AI errors can be retried successfully', async () => {
-    await mount(<CommentSummary eventId="ev1" />, { prepare: () => { state.summaryError = failure(503, 'SUMMARY_UNAVAILABLE', 'Not configured'); } });
+  await check('posting the first comment clears the empty summary without requesting another', async () => {
+    await mount(<EventFeedback eventId="ev2" />, { prepare: () => { state.comments.ev2 = []; } });
+    await click(byText('button', 'Summarize comments'));
+    await waitFor(() => text().includes('There are no comments for this event yet'), 'empty summary');
+    await postComment();
+    if (!byText('.fb-comment-text', 'New feedback')) throw new Error('First comment was not shown');
+    assertSummaryReset();
+  });
+
+  await check('a saved comment clears a generated summary until explicit refresh', async () => {
+    await mount(<EventFeedback eventId="ev1" />);
+    await click(byText('button', 'Summarize comments'));
+    await waitFor(() => text().includes('Based on 2 comments'), 'original summary');
+    await postComment();
+    assertSummaryReset();
+    state.summaries.ev1 = { eventId: 'ev1', commentCount: 3, summary: 'Updated summary' };
+    await click(byText('button', 'Summarize comments'));
+    await waitFor(() => text().includes('Updated summary') && text().includes('Based on 3 comments'), 'refreshed summary');
+  });
+
+  await check('invalid and rejected comments preserve the current summary', async () => {
+    await mount(<EventFeedback eventId="ev1" />);
+    await click(byText('button', 'Summarize comments'));
+    await postComment('   ');
+    if (!text().includes('Write a comment') || !text().includes('Based on 2 comments')) throw new Error('Invalid comment cleared the summary');
+    state.commentResponse = errorResponse(failure(400, 'VALIDATION_ERROR', 'Invalid comment'));
+    await postComment();
+    if (!text().includes('Invalid comment') || !text().includes('Based on 2 comments')) throw new Error('Rejected comment cleared the summary');
+  });
+
+  await check('posting cancels a pending summary and ignores the late response', async () => {
+    const pending = Promise.withResolvers();
+    await mount(<EventFeedback eventId="ev1" />, { prepare: () => { state.deferred.set('/api/events/ev1/comments/summary', pending.promise); } });
+    await click(byText('button', 'Summarize comments'));
+    const request = calls.find((call) => call.path.endsWith('/summary'));
+    if (!byText('button', 'Summarizing')?.disabled) throw new Error('Summary was not pending');
+    await postComment();
+    await act(async () => { pending.resolve(json(200, state.summaries.ev1)); });
+    if (!request.signal.aborted) throw new Error('Old summary was not cancelled');
+    assertSummaryReset();
+  });
+
+  await check('a comment saved after switching events leaves the new event summary intact', async () => {
+    const pending = Promise.withResolvers();
+    await mount(<EventFeedback eventId="ev2" />);
+    state.commentResponse = pending.promise;
+    await postComment();
+    if (!byText('button', 'Posting')?.disabled) throw new Error('Comment was not pending');
+    await render(<EventFeedback eventId="ev1" />);
+    await click(byText('button', 'Summarize comments'));
+    await waitFor(() => text().includes('Based on 2 comments'), 'second event summary');
+    await act(async () => { pending.resolve(json(201, { id: 'saved', eventId: 'ev2', text: 'New feedback' })); });
+    if (!text().includes('Based on 2 comments')) throw new Error('Previous event cleared the current summary');
+  });
+
+  await check('unconfigured AI errors can be retried successfully after posting', async () => {
+    await mount(<EventFeedback eventId="ev1" />);
+    await postComment();
+    state.summaryError = failure(503, 'SUMMARY_UNAVAILABLE', 'Not configured');
     await click(byText('button', 'Summarize comments'));
     await waitFor(() => text().includes('The comment summary service is not available right now.'), 'unconfigured AI');
     state.summaryError = null;
+    state.summaries.ev1.commentCount = 3;
     await click(byText('button', 'Try again'));
-    await waitFor(() => text().includes('Attendees enjoyed the show.'), 'AI retry');
+    await waitFor(() => text().includes('Attendees enjoyed the show.') && text().includes('Based on 3 comments'), 'AI retry');
   });
 
   await check('AI provider and rate limit failures have actionable messages', async () => {
