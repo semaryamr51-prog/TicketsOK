@@ -35,6 +35,7 @@ function reset() {
     user: attendee,
     events: [makeEvent(), makeEvent({ id: secondEventId, title: 'Technology Meetup', category: 'Technology', ticketTypes: [{ id: freeTypeId, name: 'Free admission', pricePiasters: 0, capacity: 2, soldCount: 0, available: 2 }] })],
     listError: null, eventError: null, bookingError: null,
+    bookings: [{ id: bookingId, attendeeId, eventId, ticketTypeId, quantity: 1, unitPricePiasters: 25000, totalPiasters: 25000, status: 'confirmed', checkoutMethod: 'simulated', tickets: [{ id: 'initial-ticket', bookingId, ticketCode: 'a'.repeat(48), status: 'issued', checkedInAt: null }] }],
     deferred: new Map(),
     comments: [{ id: 'comment-1', attendeeId: 'another-attendee', text: 'Excellent jazz performances.', createdAt: future }],
   };
@@ -74,15 +75,20 @@ window.fetch = async (input, options = {}) => {
     return event ? json(200, event) : failure(404, 'EVENT_NOT_FOUND', 'Event not found');
   }
   if (path === '/api/flags') return json(201, { id: 'flag-1', reporterId: attendeeId, ...body });
+  if (path === '/api/bookings/my') return json(200, { items: state.bookings });
+  match = path.match(/^\/api\/qr\/tickets\/([^/]+)$/);
+  if (match) return json(200, { ticketCode: match[1], payload: `TKOK1.${match[1]}.m3-test-signature` });
   if (path === '/api/bookings' && method === 'POST') {
     if (state.bookingError) return state.bookingError;
     const event = state.events.find((item) => item.id === body.eventId);
     const type = event.ticketTypes.find((item) => item.id === body.ticketTypeId);
-    return json(201, {
+    const booking = {
       id: bookingId, attendeeId, eventId: event.id, ticketTypeId: type.id, quantity: body.quantity,
       unitPricePiasters: type.pricePiasters, totalPiasters: type.pricePiasters * body.quantity, status: 'confirmed', checkoutMethod: 'simulated',
       tickets: Array.from({ length: body.quantity }, (_, index) => ({ id: `ticket-${index}`, bookingId, ticketCode: String(index).padStart(48, 'a'), status: 'issued', checkedInAt: null })),
-    });
+    };
+    state.bookings = [booking];
+    return json(201, booking);
   }
   return failure(404, 'NOT_FOUND', `Unexpected request ${method} ${path}`);
 };
@@ -269,17 +275,18 @@ window.__runM3 = async () => {
     assertJwt(`/api/events/${eventId}/comments/summary`);
   });
 
-  await check('the existing My Bookings navigation and M4 list placeholder remain reachable', async () => {
+  await check('the existing My Bookings navigation opens the M4 booking list', async () => {
     await mount('/events');
     await waitFor(() => byText('nav a', 'My Bookings'), 'booking navigation');
     await click(byText('nav a', 'My Bookings'));
-    await waitFor(() => window.location.pathname === '/bookings' && text().includes('Your booking history will appear here.'), 'booking list placeholder');
-    if (document.querySelector('.m3-page')) throw new Error('Discovery replaced the booking placeholder');
+    await waitFor(() => window.location.pathname === '/bookings' && document.querySelector('.booking-list') && text().includes('Cairo Jazz Night'), 'booking list');
+    if (document.querySelector('.m3-page')) throw new Error('Discovery replaced the booking list');
+    assertJwt('/api/bookings/my');
   });
 
-  await check('the M4 booking details placeholder supports direct deep links', async () => {
+  await check('the M4 booking details view supports direct deep links', async () => {
     await mount(`/bookings/${bookingId}`);
-    await waitFor(() => text().includes('Your booking details will appear here.'), 'booking details placeholder');
+    await waitFor(() => document.querySelector('.detail-grid') && text().includes(bookingId), 'booking details');
     if (window.location.pathname !== `/bookings/${bookingId}` || calls.some((call) => call.path === '/api/events')) throw new Error('Booking details route was redirected into discovery');
   });
 
@@ -310,7 +317,8 @@ window.__runM3 = async () => {
     const expected = { eventId, ticketTypeId, quantity: 2, simulatedCheckoutAccepted: true };
     if (post.length !== 1 || JSON.stringify(post[0].body) !== JSON.stringify(expected)) throw new Error(`Incorrect booking payload: ${JSON.stringify(post)}`);
     assertJwt('/api/bookings');
-    if (!text().includes('Your booking details will appear here.') || window.location.hash) throw new Error('Created booking did not use the preserved React Router destination');
+    await waitFor(() => document.querySelector('.detail-grid') && text().includes(bookingId), 'created booking details');
+    if (window.location.hash) throw new Error('Created booking did not use the preserved React Router destination');
     if (localStorage.getItem(tokenKey) !== 'm3-token') throw new Error('Checkout changed remembered authentication');
   });
 
@@ -357,7 +365,7 @@ window.__runM3 = async () => {
     await acceptCheckout();
     await submit(checkout());
     await waitFor(() => text().includes('Not enough tickets available'), 'inventory rejection');
-    if (window.location.pathname !== checkoutPath() || posts('/api/bookings').length !== 1 || text().includes('Your booking details will appear here.')) throw new Error('Rejected checkout navigated or submitted twice');
+    if (window.location.pathname !== checkoutPath() || posts('/api/bookings').length !== 1 || document.querySelector('.detail-grid')) throw new Error('Rejected checkout navigated or submitted twice');
     await waitFor(() => acceptance() && !acceptance().checked, 'stock refresh acceptance reset');
   });
 
