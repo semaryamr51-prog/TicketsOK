@@ -20,6 +20,13 @@ test('organizer screens, check-in and QR work against a mocked API', async () =>
       format: 'iife',
       platform: 'browser',
       outfile,
+      plugins: [{
+        name: 'mock-qr-decoder',
+        setup(build) {
+          build.onResolve({ filter: /^jsqr$/ }, () => ({ path: 'jsqr', namespace: 'camera' }));
+          build.onLoad({ filter: /.*/, namespace: 'camera' }, () => ({ contents: 'export default data => data ? { data } : null' }));
+        },
+      }],
       loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.css': 'empty' },
       define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"development"' },
       jsx: 'transform',

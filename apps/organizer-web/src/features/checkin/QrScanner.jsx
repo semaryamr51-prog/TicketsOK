@@ -6,8 +6,14 @@ import { checkInErrorMessage, checkInTone } from '../../lib/errors.js';
 import { formatDateTime } from '../../lib/format.js';
 import { useOrganizerEvents } from '../../lib/useLoad.js';
 
-const REPEAT_WINDOW_MS = 4000;
+const RESULT_DURATION_MS = 3000;
+const CLEAR_AFTER_MISSES = 3;
 const MAX_HISTORY = 8;
+const rejectionTitles = {
+  TICKET_ALREADY_USED: 'Already Used',
+  INVALID_QR: 'Invalid QR',
+  FORBIDDEN: 'Unauthorized',
+};
 
 function cameraProblem(error) {
   if (!error) return '';
@@ -23,8 +29,7 @@ export default function QrScanner() {
   const [eventId, setEventId] = useState('');
   const [phase, setPhase] = useState('idle');
   const [problem, setProblem] = useState('');
-  const [pending, setPending] = useState(false);
-  const [latest, setLatest] = useState(null);
+  const [feedback, setFeedback] = useState(null);
   const [history, setHistory] = useState([]);
   const [manual, setManual] = useState('');
 
@@ -34,59 +39,65 @@ export default function QrScanner() {
   const timerRef = useRef(0);
   const cameraGenerationRef = useRef(0);
   const busyRef = useRef(false);
-  const lastRef = useRef({ text: '', at: 0 });
+  const lastRef = useRef({ text: '', misses: 0 });
   const eventIdRef = useRef('');
 
   useEffect(() => {
     eventIdRef.current = eventId;
   }, [eventId]);
 
+  useEffect(() => {
+    if (!feedback || feedback.kind === 'pending') return;
+    const timer = window.setTimeout(() => setFeedback(null), RESULT_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
   const record = useCallback((entry) => {
     const stamped = { ...entry, id: `${Date.now()}-${Math.random()}`, at: new Date().toISOString() };
-    setLatest(stamped);
+    setFeedback(stamped);
     setHistory((current) => [stamped, ...current].slice(0, MAX_HISTORY));
   }, []);
 
   const processPayload = useCallback(async (payload) => {
     if (busyRef.current) return;
     busyRef.current = true;
-    setPending(true);
+    setFeedback({ kind: 'pending', title: 'Checking ticket...' });
     try {
-      let resolved;
-      try {
-        resolved = await request('/api/qr/resolve', { method: 'POST', body: { payload } });
-      } catch (error) {
-        record({ kind: error.code === 'TICKET_ALREADY_USED' ? 'warning' : 'error', title: 'Not accepted', detail: checkInErrorMessage(error) });
-        return;
-      }
+      const resolved = await request('/api/qr/resolve', { method: 'POST', body: { payload } });
       if (eventIdRef.current && resolved.eventId !== eventIdRef.current) {
         record({ kind: 'error', title: 'Wrong event', detail: 'This ticket is for a different event than the one selected.' });
         return;
       }
-      try {
-        const result = await request('/api/tickets/check-in', { method: 'POST', body: { ticketCode: resolved.ticketCode } });
-        const who = [resolved.attendeeName, resolved.ticketTypeName].filter(Boolean).join(' - ');
-        record({ kind: 'success', title: who ? `${who} checked in` : 'Checked in', detail: `Ticket ${result.ticketCode.slice(0, 8)}... is now marked as used.` });
-      } catch (error) {
-        record({ kind: checkInTone(error), title: error.code === 'TICKET_ALREADY_USED' ? 'Already used' : 'Not accepted', detail: checkInErrorMessage(error) });
+      const result = await request('/api/tickets/check-in', { method: 'POST', body: { ticketCode: resolved.ticketCode } });
+      if (result?.status !== 'used' || result.ticketCode !== resolved.ticketCode) {
+        record({ kind: 'error', title: 'Check-in unconfirmed', detail: 'The server did not confirm this ticket was marked as used.' });
+        return;
       }
+      const who = [resolved.attendeeName, resolved.ticketTypeName].filter(Boolean).join(' - ');
+      record({ kind: 'success', title: who ? `${who} checked in` : 'Checked in', detail: `Ticket ${result.ticketCode.slice(0, 8)}... is now marked as used.` });
+    } catch (error) {
+      record({ kind: checkInTone(error), title: rejectionTitles[error.code] || 'Not accepted', detail: checkInErrorMessage(error) });
     } finally {
       busyRef.current = false;
-      setPending(false);
     }
   }, [request, record]);
 
   const handleDecoded = useCallback((text) => {
-    const now = Date.now();
-    if (busyRef.current) return;
-    if (lastRef.current.text === text && now - lastRef.current.at < REPEAT_WINDOW_MS) return;
-    lastRef.current = { text, at: now };
+    const last = lastRef.current;
+    if (!text) {
+      last.misses += 1;
+      if (last.misses >= CLEAR_AFTER_MISSES) last.text = '';
+      return;
+    }
+    last.misses = 0;
+    if (busyRef.current || last.text === text) return;
+    last.text = text;
     processPayload(text);
   }, [processPayload]);
 
   const releaseCamera = useCallback(() => {
     cameraGenerationRef.current += 1;
-    lastRef.current = { text: '', at: 0 };
+    lastRef.current = { text: '', misses: 0 };
     window.clearTimeout(timerRef.current);
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
@@ -112,7 +123,7 @@ export default function QrScanner() {
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const image = context.getImageData(0, 0, canvas.width, canvas.height);
       const code = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' });
-      if (code?.data) handleDecoded(code.data);
+      handleDecoded(code?.data);
     }
     timerRef.current = window.setTimeout(tick, 180);
   }, [handleDecoded]);
@@ -159,6 +170,8 @@ export default function QrScanner() {
     }
   }
 
+  const pending = feedback?.kind === 'pending';
+
   function submitManual(event) {
     event.preventDefault();
     const text = manual.trim();
@@ -190,15 +203,28 @@ export default function QrScanner() {
       <div className="org-scanner org-card">
         <div className={`org-viewfinder${scanning ? ' org-viewfinder-on' : ''}`}>
           <video ref={videoRef} muted playsInline aria-label="Camera preview" />
-          {!scanning && <p>Camera is off</p>}
+          {!scanning && !feedback && <p>Camera is off</p>}
           {phase === 'scanning' && <span className="org-scanline" aria-hidden="true" />}
+          <div className="org-scan-feedback" role="status" aria-atomic="true">
+            {feedback && (
+              <div className={`org-result org-result-${feedback.kind}`}>
+                {pending && <span className="org-spinner" aria-hidden="true" />}
+                {feedback.kind === 'success' && (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 12l5 5L20 6" />
+                  </svg>
+                )}
+                <strong>{feedback.kind === 'success' ? 'Check-in Successful!' : feedback.title}</strong>
+                {feedback.kind === 'error' && <span>{feedback.detail}</span>}
+              </div>
+            )}
+          </div>
         </div>
         <canvas ref={canvasRef} hidden />
         <div className="org-actions">
           {scanning
             ? <button type="button" className="org-btn org-btn-secondary" onClick={stop}>Stop camera</button>
             : <button type="button" className="org-btn org-btn-primary" onClick={start}>Start camera</button>}
-          {pending && <span className="org-muted" role="status">Checking with the server...</span>}
         </div>
         {problem && <p className="org-alert org-alert-warning" role="alert">{problem}</p>}
       </div>
@@ -210,15 +236,6 @@ export default function QrScanner() {
           <button type="submit" className="org-btn org-btn-secondary" disabled={pending || !manual.trim()}>Check in</button>
         </div>
       </form>
-
-      <div aria-live="polite">
-        {latest && (
-          <div className={`org-result org-result-${latest.kind}`}>
-            <strong>{latest.title}</strong>
-            <span>{latest.detail}</span>
-          </div>
-        )}
-      </div>
 
       {history.length > 0 && (
         <div className="org-subsection">

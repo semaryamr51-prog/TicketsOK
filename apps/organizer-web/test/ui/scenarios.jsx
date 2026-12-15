@@ -77,6 +77,7 @@ window.fetch = async (url, options = {}) => {
     return json(200, { items: [{ id: 'b1', attendeeId: 'u1', eventId: 'ev1', ticketTypeId: 'tt1', quantity: 2, unitPricePiasters: 25000, totalPiasters: 50000, status: 'confirmed', checkoutMethod: 'simulated', attendee: { id: 'u1', fullName: 'Sara Ahmed', email: 'sara@example.test', role: 'attendee' }, tickets: state.tickets }] });
   }
   if (path === '/api/tickets/check-in' && method === 'POST') {
+    if (state.checkInDelay) await state.checkInDelay;
     const forced = state.checkIn[body.ticketCode];
     if (forced) return forced;
     const ticket = state.tickets.find((t) => t.ticketCode === body.ticketCode);
@@ -89,7 +90,8 @@ window.fetch = async (url, options = {}) => {
   if (path === '/api/qr/resolve' && method === 'POST') {
     if (body.payload === 'FORGED') return err(400, 'INVALID_QR', 'QR code is invalid');
     if (body.payload === 'OTHERORG') return err(403, 'FORBIDDEN', 'Ticket does not belong to one of your events');
-    return json(200, { ticketCode: 'a'.repeat(48), ticketId: 't1', eventId: state.resolve.eventId, ticketStatus: 'issued', eventStatus: 'published' });
+    const ticket = state.tickets[body.payload === 'TKOK1.second.sig' ? 1 : 0];
+    return json(200, { ticketCode: ticket.ticketCode, ticketId: ticket.id, eventId: state.resolve.eventId, ticketStatus: ticket.status, eventStatus: 'published' });
   }
   return err(404, 'NOT_FOUND', `no mock for ${method} ${path}`);
 };
@@ -420,6 +422,7 @@ window.__run = async () => {
     await typeInto(document.getElementById('org-manual-code'), 'TKOK1.valid.sig');
     await click(byText('button', 'Check in'));
     await waitFor(() => text().includes('Checked in') && text().includes('is now marked as used'), 'success');
+    if (!byText('.org-viewfinder .org-result-success', 'Check-in Successful!')) throw new Error('success missing from preview');
     const seq = calls.slice(before).map((c) => c.path);
     if (seq[0] !== '/api/qr/resolve' || seq[1] !== '/api/tickets/check-in') throw new Error('wrong order ' + seq.join(','));
   });
@@ -427,7 +430,7 @@ window.__run = async () => {
   await check('scanner: the same ticket again shows Already used', async () => {
     await typeInto(document.getElementById('org-manual-code'), 'TKOK1.valid.sig');
     await click(byText('button', 'Check in'));
-    await waitFor(() => document.querySelector('.org-result-warning'), 'warning result');
+    await waitFor(() => byText('.org-viewfinder .org-result-warning', 'Already Used'), 'warning result');
     if (!text().includes('Already used')) throw new Error('message missing');
   });
 
@@ -435,14 +438,30 @@ window.__run = async () => {
     const before = calls.filter((c) => c.path === '/api/tickets/check-in').length;
     await typeInto(document.getElementById('org-manual-code'), 'FORGED');
     await click(byText('button', 'Check in'));
-    await waitFor(() => text().includes('Invalid or tampered QR code.'), 'invalid message');
+    await waitFor(() => byText('.org-viewfinder .org-result-error', 'Invalid QR'), 'invalid message');
     if (calls.filter((c) => c.path === '/api/tickets/check-in').length !== before) throw new Error('check-in was called');
   });
 
   await check('scanner: ticket of another organizer is rejected', async () => {
     await typeInto(document.getElementById('org-manual-code'), 'OTHERORG');
     await click(byText('button', 'Check in'));
-    await waitFor(() => text().includes('belongs to an event you do not manage'), 'forbidden message');
+    await waitFor(() => byText('.org-viewfinder .org-result-error', 'Unauthorized'), 'forbidden message');
+  });
+
+  await check('scanner: a response without confirmed use of this ticket never shows success', async () => {
+    const ticket = state.tickets[0];
+    try {
+      for (const result of [{ ...ticket, status: 'issued' }, { ...state.tickets[1], status: 'used' }]) {
+        state.checkIn[ticket.ticketCode] = json(200, result);
+        await typeInto(document.getElementById('org-manual-code'), 'TKOK1.valid.sig');
+        await click(byText('button', 'Check in'));
+        if (!byText('.org-viewfinder .org-result-error', 'Check-in unconfirmed') || document.querySelector('.org-result-success')) {
+          throw new Error('unconfirmed response accepted');
+        }
+      }
+    } finally {
+      delete state.checkIn[ticket.ticketCode];
+    }
   });
 
   await check('scanner: selecting an event rejects tickets of other events without check-in', async () => {
@@ -452,8 +471,70 @@ window.__run = async () => {
     const before = calls.filter((c) => c.path === '/api/tickets/check-in').length;
     await typeInto(document.getElementById('org-manual-code'), 'TKOK1.valid.sig');
     await click(byText('button', 'Check in'));
-    await waitFor(() => text().includes('different event'), 'wrong event');
+    await waitFor(() => byText('.org-viewfinder .org-result-error', 'Wrong event'), 'wrong event');
     if (calls.filter((c) => c.path === '/api/tickets/check-in').length !== before) throw new Error('check-in was called');
+  });
+
+  await check('scanner: camera waits for confirmation and scans once per presentation', async () => {
+    await go('#/events');
+    await go('#/scan');
+    state.resolve.eventId = 'ev1';
+    for (const ticket of state.tickets) ticket.status = 'issued';
+    const previousDevices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    const video = document.querySelector('.org-viewfinder video');
+    Object.defineProperties(video, {
+      readyState: { value: video.HAVE_ENOUGH_DATA }, videoWidth: { value: 640 }, videoHeight: { value: 480 },
+    });
+    video.play = async () => {};
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+    const valid = 'TKOK1.valid.sig';
+    let frame = valid;
+    let frames = 0;
+    document.querySelector('.org-scanner canvas').getContext = () => ({
+      drawImage() {},
+      getImageData() {
+        frames += 1;
+        return { data: frames === 3 ? '' : frame };
+      },
+    });
+    const before = calls.length;
+    const count = (path) => calls.slice(before).filter((c) => c.path === path).length;
+    const historySize = () => document.querySelectorAll('.org-history li').length;
+    const delay = Promise.withResolvers();
+    state.checkInDelay = delay.promise;
+    try {
+      await click(byText('button', 'Start camera'));
+      await waitFor(() => count('/api/tickets/check-in') === 1, 'pending server check-in');
+      if (!byText('.org-viewfinder [role=status]', 'Checking ticket...') || document.querySelector('.org-result-success') || historySize()) {
+        throw new Error('incorrect feedback before confirmation');
+      }
+      await act(async () => { delay.resolve(); });
+      await waitFor(() => document.querySelector('.org-viewfinder .org-result-success svg'), 'success checkmark');
+      await flush(2700);
+      if (!byText('.org-viewfinder', 'Check-in Successful!')) throw new Error('success disappeared early');
+      await flush(600);
+      if (document.querySelector('.org-result')) throw new Error('result did not expire');
+      await flush(1000);
+      if (count('/api/qr/resolve') !== 1 || count('/api/tickets/check-in') !== 1 || historySize() !== 1) {
+        throw new Error('stationary QR repeated');
+      }
+      frame = '';
+      const removedAt = frames;
+      await waitFor(() => frames >= removedAt + 4, 'empty camera frames');
+      frame = valid;
+      await waitFor(() => byText('.org-viewfinder', 'Already Used'), 're-presented ticket');
+      frame = 'TKOK1.second.sig';
+      await waitFor(() => byText('.org-viewfinder', 'Check-in Successful!'), 'different QR without stopping');
+      if (state.tickets[1].status !== 'used' || count('/api/qr/resolve') !== 3 || count('/api/tickets/check-in') !== 3 || historySize() !== 3) {
+        throw new Error('unexpected calls or history after changing tickets');
+      }
+    } finally {
+      delay.resolve();
+      delete state.checkInDelay;
+      if (byText('button', 'Stop camera')) await click(byText('button', 'Stop camera'));
+      if (previousDevices) Object.defineProperty(navigator, 'mediaDevices', previousDevices);
+      else delete navigator.mediaDevices;
+    }
   });
 
   await check('scanner: stopping while permission is pending disposes of the late camera stream', async () => {
