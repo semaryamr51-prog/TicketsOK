@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../../../shared/auth.jsx';
+import { EventFeedback } from '../../../../attendee-web/src/features/feedback/index.js';
 import { Alert, ConfirmDialog, ErrorAlert, EventImage, Loading, StatusBadge } from '../../components/ui.jsx';
 import { EVENT_STATUS, formatDateTime, statusOf } from '../../lib/format.js';
 import { useOrganizerEvent } from '../../lib/useLoad.js';
@@ -65,6 +66,8 @@ export default function EventManage({ eventId }) {
       </div>
 
       <TicketTypes event={event} onChanged={reload} />
+
+      <EventFeedback eventId={event.id} showFlag={false} />
 
       {confirming && (
         <ConfirmDialog

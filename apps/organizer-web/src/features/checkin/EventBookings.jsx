@@ -4,6 +4,7 @@ import { Alert, EmptyState, ErrorAlert, Loading, StatusBadge } from '../../compo
 import { checkInErrorMessage } from '../../lib/errors.js';
 import { BOOKING_STATUS, EVENT_STATUS, TICKET_STATUS, formatDateTime, formatPrice, statusOf } from '../../lib/format.js';
 import { useLoad, useOrganizerEvent } from '../../lib/useLoad.js';
+import FlagAttendee from '../flagging/FlagAttendee.jsx';
 
 function TicketRow({ ticket, canCheckIn, pending, feedback, onCheckIn }) {
   const state = statusOf(TICKET_STATUS, ticket.status);
@@ -61,6 +62,14 @@ function BookingCard({ booking, typeName, event, pendingCodes, feedback, onCheck
             />
           ))}
         </ul>
+      )}
+      {booking.status === 'confirmed' && booking.attendee?.id && (
+        <FlagAttendee
+          eventId={event.id}
+          bookingId={booking.id}
+          attendeeId={booking.attendee.id}
+          attendeeName={booking.attendee.fullName || ''}
+        />
       )}
     </li>
   );
