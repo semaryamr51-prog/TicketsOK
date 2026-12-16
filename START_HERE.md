@@ -68,6 +68,14 @@ npm run recover-password -w server
 
 The command requires an interactive terminal, an explicit identity-verification confirmation, and matching new passwords entered without echo. It does not accept passwords as command-line arguments. It updates only the selected account's password hash and rejects concurrent changes. There is no public password-reset endpoint. Existing access tokens retain their configured expiry; recovery does not revoke them. Arrange an authorized operator and a trusted recovery contact before deploying this login restriction to existing users.
 
+## Reverse proxies and rate limits
+
+Leave the backend variable `TRUSTED_PROXIES` unset or empty for direct access. Behind a reverse proxy, set it to the comma-separated IP addresses or CIDRs of **only** the trusted proxy hops. For example, `TRUSTED_PROXIES=192.0.2.10,2001:db8:1::/64` uses documentation addresses. Replace them with verified proxy addresses. Use IPv4 notation for IPv4 networks. Invalid entries, hop counts, booleans and zero-length prefixes prevent startup.
+
+Restrict backend ingress to the intended proxies. The public edge must replace client-supplied forwarded headers with verified values. Each subsequent trusted proxy must append its actual peer to `X-Forwarded-For`. Use bare client IPs without ports. Express checks the socket and then the chain from right to left, stopping at the first untrusted address. Confirm the actual provider topology and test separate client quotas through every ingress path before release.
+
+Authentication, QR resolution and comment summaries each use an in-memory rate limiter. Multiple API instances need a shared rate-limit store to enforce a single quota across instances.
+
 ## Automated checks
 
 ```bash

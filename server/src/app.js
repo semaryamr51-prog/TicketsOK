@@ -10,6 +10,7 @@ import { feedbackRouter } from './modules/feedback-ai/router.js';
 import { errorHandler, notFound } from './shared/errors.js';
 
 export const app = express();
+app.set('trust proxy', config.trustedProxies);
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({ origin: config.origins }));
