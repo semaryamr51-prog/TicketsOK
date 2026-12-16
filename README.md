@@ -48,7 +48,7 @@ Checkout is simulated; there is no real payment gateway. The backend must preven
 
 ## Development workflow
 
-Phase 1 covers the backend modules; Phase 2 covers the frontend. Integrated backend work is maintained on `integration` and is not automatically present in `main`. M1, M2, M3, M4 and M5 own frontend features.
+The M1–M5 backend modules and both frontend applications are integrated on `frontend-assembly`. The tables below record the team's original responsibilities. See [release status](#release-status) for verification results and remaining work.
 
 ### Phase 1 — Backend responsibilities
 
@@ -86,7 +86,7 @@ The team prepares **Postman API documentation** for the implemented backend rout
 | **M4 — Booking and check-in** | Booking and mock checkout, inventory safeguards, booking history and cancellation, organizer booking and attendee lists, and manual/QR check-in APIs. |
 | **M5 — Feedback and AI** | Ratings, comments, organizer/attendee flags, no-show reporting, and comment-summary APIs. |
 
-M2 consolidates the collections and checks coverage and duplicates. M1 documents authentication APIs only and is not responsible for compiling or coordinating the overall API documentation. 
+M2 consolidates the collections and checks coverage and duplicates. M1 documents authentication APIs only and is not responsible for compiling or coordinating the overall API documentation.
 
 ## Shared backend rules
 
@@ -113,6 +113,7 @@ M2 consolidates the collections and checks coverage and duplicates. M1 documents
 - M4 checks event ownership, event and booking status, ticket identity and unused state before marking a ticket used. Repeated or simultaneous check-in attempts cannot use a ticket twice.
 - **QR check-in is optional bonus functionality.** M2 encodes a secure, verifiable reference to each M4-issued ticket and implements the scanner/verification adapter. M4 owns the attendee QR display. QR payloads must not expose attendee credentials.
 - Both manual and QR check-in use M4's authoritative check-in operation. A QR scan is successful only after that operation confirms the ticket was marked as used.
+- The Organizer scanner shows **Checking ticket...**, then displays the confirmed result beside the camera preview for about three seconds. Holding a QR still suppresses repeat scans. A different ticket can be scanned immediately after processing, and re-presenting a used ticket shows **Already Used**.
 
 ### Ratings, comments and flags
 
@@ -137,13 +138,15 @@ Backend routes and verified responses define the API reference. Each member docu
 
 ## Repository structure
 
-The repository contains two React applications, a shared Express backend, and project documentation. The backend modules from M1–M5 were integrated in Phase 1. Phase 2 focuses on the complete frontend experiences using those existing APIs.
+The npm workspaces contain two React applications and one Express backend. Both portals use shared authentication, branding and API requests.
 
 ```text
 apps/
   organizer-web/              Organizer application (M1 authentication; M2 organizer/QR UI; M5 flags)
   attendee-web/               Attendee application (M1 authentication; M3 discovery/booking creation; M4 booking management/tickets/QR display; M5 feedback)
+  shared/                     Authentication, API client, QR rendering, theme, logos and public favicon
 server/
+  src/config/                 Environment, proxy trust and MongoDB connection
   src/models/                 Canonical MongoDB models (M1)
   src/modules/auth/           Authentication (M1)
   src/modules/events/         Organizer events and ticket types (M2)
@@ -152,45 +155,31 @@ server/
   src/modules/booking/        Booking, inventory, tickets and check-in (M4)
   src/modules/feedback-ai/    Ratings, comments, flags and summaries (M5)
   src/shared/                 Shared authorization, validation and errors (M1)
+  test/                       Backend unit and integration tests
 docs/
   database-schema/            Schema diagram and data rules
+  DEPLOYMENT.md               Production settings, staging checks and rollback
   TEAM_START.md               Team development handoff
 fixtures/                     Sample cross-module API responses
 ```
 
-M2 owns the QR backend and organizer scanner interface. M4 owns the attendee QR display. Shared application entry points and cross-module components are connected during frontend integration.
-
-## Current development status
-
-The backend modules from all five members are integrated on the `integration` branch. The latest recorded local backend run passed **130 automated tests with zero failures**. The Express server connected to MongoDB Atlas, and manual checks succeeded for health, event listing, event details, and unauthenticated route protection. The live external AI summary provider has not been verified.
+## Release status
 
 | Area | Status |
 | --- | --- |
-| Phase 1 backend: M1–M5 modules | Integrated on `integration`. |
-| Backend automated tests | 130 passed in the latest recorded local run. |
-| Local MongoDB Atlas connection | Verified by startup log and successful database-backed event read. |
-| Organizer and Attendee applications | Development servers and initial auth screens present; core business pages remain Phase 2 work. |
-| Postman API documentation | Assigned to M1–M5; final collection in preparation. |
-| Live AI provider and public deployment | Still require separate verification/setup. |
+| Integrated applications | Both portals use the shared backend. Local browser workflows, authorization, inventory races, cancellation and feedback checks passed. |
+| Node 22 regression | **191 tests passed** (134 backend, 33 Organizer, 24 Attendee). Both Vite production builds passed. |
+| QR check-in | Physical scanning passed in prior testing. Repeat on the selected HTTPS hosts with camera permission. |
+| Groq summaries | An isolated live test using `openai/gpt-oss-120b` returned HTTP 200 from Groq and the API. The Attendee UI displayed the matching summary for three synthetic comments. Permanent backend configuration and hosted verification remain pending. |
+| Postman | No consolidated collection or shared link is present on this branch. M2 coordinates the submission. |
+| Public deployment | Hosting, domains, proxy topology and release approval are pending. Proxy quota isolation passed locally with a simulated ingress. |
 
 ## Local development
 
-**Prerequisites:** Node.js 22 or newer, npm, Git, and a configured MongoDB Atlas development database.
-
-From the repository root, install dependencies and create local configuration files:
+Use Node.js 22 to match CI, npm, Git and a development MongoDB replica set with transaction support. Follow [local setup](START_HERE.md) to create private environment files and configure the database and signing secrets. Install and start the workspaces from the repository root.
 
 ```bash
-npm install
-cp server/.env.example server/.env
-cp apps/organizer-web/.env.example apps/organizer-web/.env
-cp apps/attendee-web/.env.example apps/attendee-web/.env
-```
-
-Set `MONGODB_URI` and a private, securely generated `JWT_SECRET` in `server/.env`. Never commit actual credentials, access tokens, or `.env` files.
-
-Start the API and both applications:
-
-```bash
+npm ci
 npm run dev
 ```
 
@@ -202,14 +191,16 @@ npm run dev
 
 To seed development-only sample data, use `npm run seed -w server` against a development database. Do not run the demonstration seed script against production data.
 
-To run backend tests and build the applications:
+Run the full suite and build both portals from the repository root.
 
 ```bash
-npm test -w server
+npm test
 npm run build
 ```
 
-Run end-to-end checks separately after frontend integration. See [START_HERE.md](START_HERE.md) for more setup information.
+## Production
+
+Use the [deployment checklist](docs/DEPLOYMENT.md) before promotion. Build with each portal's public HTTPS settings and publish `apps/attendee-web/dist` and `apps/organizer-web/dist` separately. Configure the backend runtime, then start the API with `npm start -w server` from the repository root. Verify `GET /api/health` and a database-backed read.
 
 ## GitHub workflow and integration
 
@@ -221,7 +212,7 @@ All five members prepare their assigned Postman API documentation; M2 compiles t
 
 ## Testing and submission
 
-Integration testing covers registration/login, role permissions, event and ticket-type management, event discovery, simulated checkout, capacity under simultaneous requests, booking cancellation and inventory restoration, event cancellation, mandatory manual check-in, QR check-in, ratings/comments, both directions of flagging, and event-specific AI summaries. After frontend integration and deployment, verify the complete user journey across both applications and the live AI summary service.
+Integration testing covers registration/login, role permissions, event and ticket-type management, event discovery, simulated checkout, capacity under simultaneous requests, booking cancellation and inventory restoration, event cancellation, mandatory manual check-in, QR check-in, ratings/comments, both directions of flagging, and event-specific AI summaries. Repeat the full journey in staging before release.
 
 The required submission materials are:
 
@@ -233,6 +224,7 @@ The required submission materials are:
 ## Documentation and handoff
 
 - [Development setup](START_HERE.md)
+- [Production configuration and deployment checklist](docs/DEPLOYMENT.md)
 - [GitHub setup](GITHUB_SETUP.md)
 - [Database schema and design rules](docs/database-schema/ERD.md)
 - [Database schema diagram](docs/database-schema/database-schema.png)

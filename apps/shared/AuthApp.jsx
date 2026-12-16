@@ -111,14 +111,14 @@ function SignedIn({ role, children }) {
   </div>;
 }
 
-function Experience({ role, children }) {
+function Experience({ role, children, navigation }) {
   const { status } = useAuth();
   const [view, setView] = useState('login');
   useEffect(() => {
     if (status === 'authenticated') setView('login');
   }, [status]);
   return <div className="tk-app">
-    <header className="tk-header"><div className="tk-header-inner"><Brand light small /><div className="tk-header-actions"><span className="tk-portal-name">{role === 'organizer' ? 'Organizer portal' : 'Attendee portal'}</span>{status === 'guest' && <button type="button" className="tk-header-link" onClick={() => setView(view === 'login' ? 'register' : 'login')}>{view === 'login' ? 'Create account' : 'Sign in'}</button>}</div></div></header>
+    <header className="tk-header"><div className="tk-header-inner"><Brand light small /><div className="tk-header-actions"><span className="tk-portal-name">{role === 'organizer' ? 'Organizer portal' : 'Attendee portal'}</span>{status === 'authenticated' && navigation}{status === 'guest' && <button type="button" className="tk-header-link" onClick={() => setView(view === 'login' ? 'register' : 'login')}>{view === 'login' ? 'Create account' : 'Sign in'}</button>}</div></div></header>
     {status === 'loading' ? <main className="tk-loading" role="status">Checking your session…</main>
       : status === 'unavailable' ? <main className="tk-loading"><p>Unable to verify your session. Check the connection to the server and reload this page.</p></main>
       : status === 'guest' ? <main className="tk-auth-layout"><Hero view={view} /><AuthCard role={role} view={view} setView={setView} /></main>
@@ -127,6 +127,6 @@ function Experience({ role, children }) {
   </div>;
 }
 
-export default function AuthApp({ role, children }) {
-  return <AuthProvider role={role}><Experience role={role}>{children}</Experience></AuthProvider>;
+export default function AuthApp({ role, children, navigation }) {
+  return <AuthProvider role={role}><Experience role={role} navigation={navigation}>{children}</Experience></AuthProvider>;
 }

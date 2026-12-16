@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n API,ORGANIZER,ATTENDEE \"npm run dev -w server\" \"npm run dev -w apps/organizer-web\" \"npm run dev -w apps/attendee-web\"",
-    "test": "npm run test -w server",
+    "test": "npm run test -w server && npm run test -w apps/organizer-web && npm run test -w apps/attendee-web",
     "build": "npm run build -w apps/organizer-web && npm run build -w apps/attendee-web",
     "check": "npm test && npm run build"
   },

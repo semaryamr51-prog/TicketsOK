@@ -124,6 +124,56 @@ test('checkout reserves stock and issues one ticket per unit', async () => {
   assert.equal(await soldCountOf(ticketType), 3);
 });
 
+test('authenticated booking responses preserve stored timestamps through cancellation', async () => {
+  const { event, organizer, ticketType } = await makeEvent();
+  const { token } = await makeUser('attendee');
+  const created = await api('/api/bookings', { method: 'POST', token, body: bookingBody(event, ticketType) });
+  assert.equal(created.status, 201);
+  const { id } = created.body;
+  const original = await models.Booking.findById(id).lean();
+
+  async function checkResponses(response, stored) {
+    const mine = await api('/api/bookings/my', { token });
+    const managed = await api(`/api/organizer/events/${event.id}/bookings`, { token: organizer.token });
+    assert.equal(mine.status, 200);
+    assert.equal(managed.status, 200);
+    for (const booking of [response, mine.body.items[0], managed.body.items[0]]) {
+      assert.equal(booking.id, id);
+      assert.equal(booking.createdAt, original.createdAt.toISOString());
+      assert.equal(booking.updatedAt, stored.updatedAt.toISOString());
+      assert.equal(booking.cancelledAt, stored.cancelledAt?.toISOString() ?? null);
+    }
+  }
+
+  await checkResponses(created.body, original);
+  const stranger = await makeUser('attendee');
+  const other = await api('/api/bookings/my', { token: stranger.token });
+  assert.deepEqual(other.body.items, []);
+
+  const cancelled = await api(`/api/bookings/${id}/cancel`, { method: 'PATCH', token });
+  assert.equal(cancelled.status, 200);
+  const stored = await models.Booking.findById(id).lean();
+  assert.ok(stored.cancelledAt instanceof Date);
+  await checkResponses(cancelled.body, stored);
+});
+
+test('legacy bookings without timestamps return null dates', async () => {
+  const { event, ticketType } = await makeEvent();
+  const { token } = await makeUser('attendee');
+  const created = await api('/api/bookings', { method: 'POST', token, body: bookingBody(event, ticketType) });
+  assert.equal(created.status, 201);
+  await models.Booking.collection.updateOne(
+    { _id: new mongoose.Types.ObjectId(created.body.id) },
+    { $unset: { createdAt: '', updatedAt: '', cancelledAt: '' } }
+  );
+  const mine = await api('/api/bookings/my', { token });
+  assert.equal(mine.status, 200);
+  const [booking] = mine.body.items;
+  assert.equal(booking.createdAt, null);
+  assert.equal(booking.updatedAt, null);
+  assert.equal(booking.cancelledAt, null);
+});
+
 test('price comes from the database, not from the request body', async () => {
   const { event, ticketType } = await makeEvent({ capacity: 5, pricePiasters: 7500 });
   const attendee = await makeUser('attendee');

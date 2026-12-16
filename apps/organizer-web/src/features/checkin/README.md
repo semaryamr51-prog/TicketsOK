@@ -1,7 +1,7 @@
 # Organizer Booking List, Manual Check-in and QR Scanner — M2 UI
 
-Phase 2 owner: **M2**, branch `feature/m2-organizer`.
+M2 displays bookings and attendees from M4's `GET /api/organizer/events/:eventId/bookings`. Choose **Mark as Used** on an individual ticket for mandatory manual check-in.
 
-Display bookings and attendee lists returned by M4's `GET /api/organizer/events/{eventId}/bookings`. **Manual Mark as Used is mandatory**: select an individual ticket and submit its `ticketCode` to M4's `POST /api/tickets/check-in`, then display the authoritative result.
+For QR check-in, open **Scan QR**, select an event if needed, choose **Start camera** and grant permission. Use HTTPS on public devices. A signed payload can also be pasted manually. The scanner calls `POST /api/qr/resolve` before submitting the resolved ticket code to the same `POST /api/tickets/check-in` endpoint as manual check-in.
 
-**QR scanning is a selected bonus**, owned by M2. Decode and verify the M2 QR reference, resolve the M4-issued ticketCode, call the same check-in API, and show success only after M4 confirms the ticket became used. Reject invalid/used/cancelled results visibly. M4 owns ticket state and authorization, not this UI.
+The preview shows **Checking ticket...** during verification. **Check-in Successful!** appears for about three seconds only after the API confirms the ticket is used. A stationary QR produces one scan. A new QR can be scanned without restarting the camera. Remove and re-present the first QR to verify **Already Used**. See the [staging checks](../../../../../docs/DEPLOYMENT.md).

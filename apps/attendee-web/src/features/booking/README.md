@@ -1,7 +1,7 @@
-# Attendee Booking and My Bookings UI — M3
+# Attendee checkout and bookings — M3 and M4
 
-Phase 2 UI owner: **M3**, branch `feature/m3-attendee`. **Backend owner: M4** (`feature/m4-booking`).
+**M3** provides ticket selection, quantity and simulated checkout. The authenticated client submits `POST /api/bookings` and opens `/bookings/:bookingId` using the returned booking ID. M4's backend checks availability and prices, reserves inventory and issues tickets.
 
-Implement ticket-type selection, quantity, simulated checkout, confirmation, booking history and eligible booking cancellation. Call the M4 booking APIs; do not implement inventory deductions or ticket issuance in the browser. Display insufficient capacity, cancelled events and unauthorized booking errors accurately.
+**M4** provides My Bookings (`/bookings`), booking details, eligible cancellation and My Tickets (`/tickets`). The UI joins the attendee's bookings with event and ticket-type data. It formats stored booking and cancellation timestamps locally and shows a dash when a date is missing.
 
-Show the issued ticket records and mount M2's reusable per-ticket QR display component for the QR bonus. M2 owns QR rendering; M4 owns ticket identity and check-in state. This UI remains part of the Attendee app.
+Each eligible issued ticket uses the shared QR renderer and M2's signed payload endpoint. Used, void or cancelled tickets show their status. See the [booking API and inventory rules](../../../../../server/src/modules/booking/README.md).
