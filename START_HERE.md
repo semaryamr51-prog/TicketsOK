@@ -1,40 +1,48 @@
 # Tickets OK — Local Development Setup
 
-This repository contains two separate React/Vite web applications and one shared Express/Mongoose backend. Use the currently approved branch and contracts; members implement backend modules before frontend work begins.
+The integrated M1–M5 project includes the Organizer and Attendee React/Vite apps and their shared Express/Mongoose API. For hosted environments use the [production configuration and release checklist](docs/DEPLOYMENT.md).
 
 ## Requirements
 
-- Node.js 22 or newer, npm and Git.
-- A **development** MongoDB Atlas database or local MongoDB replica set, with transaction support.
+- Node.js 22 or newer, npm and Git. CI uses Node 22.
+- A **development** MongoDB replica set with transaction support for running the API. Automated tests supply their own disposable database.
 - VS Code or another editor.
 
 ## Install
 
-From the repository root (the folder containing `package.json`):
+If you use nvm, install and select Node 22 with `nvm install 22` and `nvm use 22`. Otherwise select Node 22 with your runtime manager. Verify the versions and install dependencies from the repository root.
 
 ```bash
 node --version
 npm --version
-npm install
+npm ci
 ```
 
-Use the committed `package-lock.json` to keep dependency versions consistent across team members.
+`npm ci` installs the workspaces from the committed lockfile and replaces the local dependency tree.
 
 ## Local environment files (macOS/Linux terminal)
 
 ```bash
-cp server/.env.example server/.env
-cp apps/organizer-web/.env.example apps/organizer-web/.env
-cp apps/attendee-web/.env.example apps/attendee-web/.env
+for app in server apps/organizer-web apps/attendee-web; do
+  if [ ! -e "$app/.env" ]; then
+    cp "$app/.env.example" "$app/.env"
+  fi
+done
 ```
 
-Edit **only local** `server/.env` to set `MONGODB_URI`, `JWT_SECRET` and any necessary development configuration. To generate a strong random JWT secret locally:
+The loop preserves existing files. Compare older files with the [backend](server/.env.example), [Organizer](apps/organizer-web/.env.example) and [Attendee](apps/attendee-web/.env.example) examples when adding missing settings.
 
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
+1. Set `MONGODB_URI` in `server/.env` to the development database only. For an already initialized local replica set named `rs0`, an example is `mongodb://127.0.0.1:27017/tickets_ok_dev?replicaSet=rs0`. Confirm the actual replica-set name and a writable primary before creating data. A standalone MongoDB server cannot support the checkout transactions.
+2. Generate a private `JWT_SECRET` with a secure password manager, using at least 32 random characters. Keep `JWT_EXPIRES_IN=2h` unless you need a different lifetime. For local QR signing, omit `QR_SECRET` to use the JWT key or set an independent random secret. A blank `QR_SECRET` disables signing.
+3. Keep local `PORT=4000` and `NODE_ENV=development`. If changing ports, update `CORS_ORIGINS` on the API and `VITE_API_BASE_URL` in both apps. The Attendee login links to `VITE_ORGANIZER_APP_URL` and the Organizer login links to `VITE_ATTENDEE_APP_URL`. Restart Vite after changes.
 
-Do not upload `.env`, secret keys, access tokens, private MongoDB URIs or production data to GitHub.
+Keep credentials out of Git, frontend variables, shell history, screenshots and logs.
+
+## Persistent local Groq summaries
+
+Set `SUMMARY_API_URL=https://api.groq.com/openai/v1/chat/completions` and `SUMMARY_MODEL=openai/gpt-oss-120b` in the private `server/.env` file. Enter a new, rotated `SUMMARY_API_KEY` directly in that file using a private editor. Leave all three empty if summaries are unnecessary. Preserve the database settings and confirm the development target before restarting the local API. The backend reads these values on startup without a temporary credential session.
+
+With synthetic comments, open Attendee event details and select **Summarize comments**. An event with no comments skips the provider. See the [summary contract](server/src/modules/feedback-ai/README.md) for timeout and error behavior.
 
 ## Run locally
 
@@ -46,7 +54,7 @@ npm run dev
 - Attendee app: `http://localhost:5174`
 - Backend health: `http://localhost:4000/api/health`
 
-The shared backend provides authentication, event management, discovery, booking, check-in, feedback and summaries. No-show reports are eligible once the event has started, subject to ownership, confirmed booking and check-in checks. Summaries require server-only `SUMMARY_API_URL`, `SUMMARY_API_KEY` and `SUMMARY_MODEL` configuration; see [feedback configuration](server/src/modules/feedback-ai/README.md).
+Health returns HTTP 200 after initial database connection and model initialization. Check `GET /api/events` separately for a live database read. No-show reports are eligible once an event has started, subject to ownership, confirmed booking and check-in checks.
 
 **Optional development seed** (run only against a development database):
 
@@ -68,6 +76,14 @@ npm run recover-password -w server
 
 The command requires an interactive terminal, an explicit identity-verification confirmation, and matching new passwords entered without echo. It does not accept passwords as command-line arguments. It updates only the selected account's password hash and rejects concurrent changes. There is no public password-reset endpoint. Existing access tokens retain their configured expiry; recovery does not revoke them. Arrange an authorized operator and a trusted recovery contact before deploying this login restriction to existing users.
 
+## Reverse proxies and rate limits
+
+Leave the backend variable `TRUSTED_PROXIES` unset or empty for direct access. Behind a reverse proxy, set it to the comma-separated IP addresses or CIDRs of **only** the verified proxy hops. Use IPv4 notation for IPv4 networks. Invalid entries, hop counts, booleans and zero-length prefixes prevent startup.
+
+Restrict backend ingress to the intended proxies. The public edge must replace client-supplied forwarded headers with verified values. Each subsequent trusted proxy must append its actual peer to `X-Forwarded-For`. Use bare client IPs without ports. Express checks the socket and then the chain from right to left, stopping at the first untrusted address. Confirm the actual provider topology and test separate client quotas through every ingress path before release.
+
+Authentication, QR resolution and comment summaries each use an in-memory rate limiter. Multiple API instances need a shared rate-limit store to enforce a single quota across instances.
+
 ## Automated checks
 
 ```bash
@@ -75,12 +91,11 @@ npm test
 npm run build
 ```
 
-Backend tests create disposable local MongoDB replica sets and ignore application database URIs. They cover authentication, booking transactions, concurrency, cancellation, check-in and feedback. Provider failures are tested with local stubs. Actual development credentials, live providers, browser workflows and deployment require separate verification. The first test run may download a MongoDB binary.
+The recorded Node 22 baseline is **191 passing tests** and both production builds. Backend tests create disposable local MongoDB replica sets and ignore application database URIs. They cover authentication, proxy trust, booking transactions, concurrency, cancellation, check-in and feedback. Provider failures are tested with local stubs. The first test run may download a MongoDB binary. Previous physical scanning and live Groq browser checks were separate from `npm test`. Repeat them on the chosen staging hosts.
 
 ## Team development
 
 - Backend-first work assignments: `docs/TEAM_START.md`.
-- API documentation: M1 documents Auth, M2 documents Events/Ticket Types/QR and coordinates documentation, M3 documents Discovery, M4 documents Booking/Check-in, and M5 documents Feedback/AI.
+- Follow the [Postman assignments](README.md#api-documentation). M1 documents authentication, M3 covers discovery, M4 covers bookings and check-in, and M5 covers feedback and AI. M2 documents events, ticket types and QR and consolidates the collection.
 - Database design: `docs/database-schema/ERD.md`.
-- Feature PRs target `integration`, with a reviewed final release merge into `main`.
-- Actual existing M4 branch: `feature/m4-booking`.
+- Backend PRs target `integration`. Frontend PRs go through `frontend-integration` first. Follow the [review process](GITHUB_SETUP.md) before promoting a release to `main`.

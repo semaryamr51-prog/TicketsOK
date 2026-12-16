@@ -1,0 +1,37 @@
+.m4-booking { width: 100%; padding: 24px; border: 1px solid var(--tk-border); border-radius: 18px; background: #fff; box-shadow: 0 8px 26px rgba(20,23,50,.05); color: var(--tk-text); }
+.m4-booking h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 1.9rem); color: var(--tk-navy); }
+.m4-booking h2 { margin: 24px 0 8px; font-size: 1.2rem; color: var(--tk-navy); }
+.m4-booking p { line-height: 1.5; }
+.m4-booking .flex { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.m4-booking .muted, .m4-booking .m4-muted { margin: 4px 0; color: var(--tk-muted); font-size: .88rem; }
+.m4-booking button, .m4-booking a.button-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 11px; min-height: 40px; padding: 9px 15px; background: var(--tk-primary); color: #fff; font: inherit; font-size: .88rem; font-weight: 700; text-decoration: none; }
+.m4-booking button:disabled { opacity: .6; cursor: not-allowed; }
+.m4-booking .button-link { margin-top: 12px; }
+.m4-booking button.secondary, .m4-booking a.button-link.secondary { background: #f8f6ff; border-color: #d9d1f5; color: #5721b8; }
+.m4-booking button.danger { background: #c62839; }
+.m4-booking .error { margin: 12px 0; padding: 12px; border: 1px solid #f5bdc6; border-radius: 11px; background: #fff2f3; color: #a31e36; }
+.m4-booking .notice { margin: 12px 0; padding: 12px; border: 1px solid #a5e8de; border-radius: 11px; background: #e9faf7; color: #0d6b61; }
+.m4-booking .placeholder { margin-top: 18px; padding: 22px; border: 1px dashed #c9c4e0; border-radius: 14px; background: #faf9ff; }
+.m4-booking .placeholder h2 { margin-top: 0; }
+.m4-booking .booking-list, .m4-booking .ticket-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+.m4-booking .booking-row, .m4-booking .ticket-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--tk-border); border-radius: 12px; background: #faf9ff; }
+.m4-booking a.booking-title { color: var(--tk-navy); font-weight: 750; }
+.m4-booking a.booking-title:hover { text-decoration: underline; }
+.m4-booking .booking-side { display: grid; gap: 8px; min-width: 150px; justify-items: end; text-align: right; }
+.m4-booking .badge { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: .76rem; font-weight: 750; }
+.m4-booking .badge-confirmed { background: #def7f2; color: #0d6d62; }
+.m4-booking .badge-cancelled { background: #ffe9ec; color: #a31e36; }
+.m4-booking .badge-event { background: #fff3d6; color: #8a5a00; }
+.m4-booking .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 20px 0; }
+.m4-booking .detail-grid dt { color: var(--tk-muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+.m4-booking .detail-grid dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.m4-booking .detail-grid code { font-size: .8rem; }
+.m4-booking .confirm-box { margin-top: 12px; padding: 16px; border: 1px solid #f0b4bc; border-radius: 12px; background: #fff2f3; }
+.m4-booking .confirm-box p { margin-top: 0; }
+.m4-booking .m4-ticket-qr { display: grid; gap: 8px; justify-items: center; min-width: 180px; max-width: 100%; }
+.m4-booking .m4-ticket-code { max-width: 220px; font-size: .75rem; overflow-wrap: anywhere; text-align: center; }
+@media (max-width: 600px) {
+  .m4-booking { padding: 18px; }
+  .m4-booking .booking-row, .m4-booking .ticket-row { flex-direction: column; align-items: flex-start; }
+  .m4-booking .booking-side { justify-items: start; text-align: left; }
+}

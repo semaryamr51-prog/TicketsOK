@@ -1,0 +1,17 @@
+.fa-row { margin-top: 12px; display: flex; justify-content: flex-end; }
+.fa-box { margin-top: 12px; border: 1px solid #f0d2d6; background: #fffafa; border-radius: 14px; padding: 14px; display: grid; gap: 8px; color: #19233a; }
+.fa-success { border-color: #a5e8de; background: #e9faf7; color: #0d6b61; margin-bottom: 0; }
+.fa-title { margin: 0; font-weight: 750; color: #121a32; }
+.fa-muted { margin: 0; color: #5e6a7d; font-size: .85rem; line-height: 1.45; }
+.fa-label { font-weight: 700; font-size: .86rem; color: #172341; }
+.fa-textarea { box-sizing: border-box; width: 100%; border: 1.5px solid #d6d4ee; border-radius: 10px; padding: 8px 10px; font: inherit; resize: vertical; }
+.fa-textarea:focus { outline: 0; border-color: #7953f1; box-shadow: 0 0 0 3px rgba(108,66,219,.13); }
+.fa-invalid { border-color: #d6455a; }
+.fa-error { margin: 0; color: #a31e36; background: #fff2f3; border: 1px solid #f5bdc6; border-radius: 10px; padding: 8px 12px; font-size: .86rem; }
+.fa-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.fa-btn { border: 1px solid transparent; border-radius: 10px; min-height: 36px; padding: 0 14px; font: inherit; font-weight: 700; font-size: .86rem; cursor: pointer; }
+.fa-btn:disabled { opacity: .6; cursor: not-allowed; }
+.fa-btn:focus-visible { outline: 3px solid rgba(88,70,212,.4); outline-offset: 2px; }
+.fa-btn-outline { background: #fff; border-color: #f0b4bc; color: #b3202f; }
+.fa-btn-secondary { background: #f8f6ff; border-color: #d9d1f5; color: #4a2fb0; }
+.fa-btn-danger { background: #c62839; color: #fff; }
