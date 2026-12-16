@@ -2,6 +2,8 @@
 
 Five members. One GitHub repository. Two separate web applications (Organizer and Attendee) with a shared Express/MongoDB backend. The course requirements and selected bonuses are documented in the root `README.md` and the approved team implementation plan.
 
+The phases below record the development sequence and ownership. Both applications and the M1–M5 backend are now integrated on `frontend-assembly`. See the [release status](../README.md#release-status) and [deployment checklist](DEPLOYMENT.md) for outstanding work.
+
 ## Phase 0 — Shared baseline (M1)
 
 Before independent feature implementation, M1 maintains the canonical models in `server/src/models/`, documents API contracts and authentication conventions, and checks that all team members can run the starter project. Feature modules must reuse the shared IDs, statuses and error format. Shared-model changes require a reviewed contract update.
@@ -10,7 +12,7 @@ Backend routers share the canonical models and middleware. Backend tests use dis
 
 ## Phase 1 — Backend first
 
-Every member completes their assigned backend and tests it before the team begins Phase 2 frontend implementation. Existing UI shells and starter authentication screens may remain in the repository; they are not evidence that other UI features are completed.
+Phase 1 established the shared backend contracts and database tests used by both portals.
 
 ### M1 — Shared foundation and authentication
 
@@ -26,7 +28,7 @@ Every member completes their assigned backend and tests it before the team begin
 - Backend: `server/src/modules/events/`; QR-specific backend code belongs to M2 in an agreed isolated service/module.
 - Implement owned Event create/edit/cancel, organizer events list and TicketType create operations.
 - Only the event owner can update/cancel. Ticket-type name, price and capacity must be valid; changing capacity must not violate live allocations, including simultaneous booking attempts.
-- **QR bonus:** encode/verifiably decode M4-issued opaque ticket references. QR generation, display and scanning belong to M2, but M4 performs the final check-in decision. M2 may use contract-compatible fixture tickets until M4 backend is integrated.
+- **QR bonus** — M2 signs and resolves M4-issued ticket references and owns the Organizer scanner. M4 displays the shared QR component on Attendee tickets and performs the final check-in decision on the backend.
 - Document Events/Ticket Types/QR APIs and coordinate the team's API documentation.
 - Do not issue Bookings or Tickets, change stock counters, decide a ticket's used state or implement M5 flags.
 
@@ -36,7 +38,7 @@ Every member completes their assigned backend and tests it before the team begin
 - Backend: `server/src/modules/discovery/`.
 - Implement event listing, event details, keyword search, category and date filtering using shared Event and TicketType models.
 - Display prices, event status and ticket-type availability; do not assume displayed stock guarantees successful checkout.
-- Use fixture events until M2's backend is integrated. Do not implement M4 booking business logic or M5 feedback endpoints.
+- Read events and ticket types managed by M2. M4 owns booking business logic and M5 owns feedback endpoints.
 - Document Discovery APIs.
 
 ### M4 — Booking, inventory, tickets and check-in backend
@@ -85,7 +87,7 @@ Every member completes their assigned backend and tests it before the team begin
 4. M4 booking/inventory/ticket issuance and mandatory check-in backend.
 5. M2 QR adapter integration tested against real issued ticket references.
 6. M5 ratings/comments/flagging/AI backend.
-7. Frontend integration by M1/M2/M3/M5; M4 supports tests.
+7. Frontend integration by M1–M5, including M4 booking management and individual ticket display.
 8. End-to-end QA, documentation, individual contribution records, reviewed main merge, and deployment.
 
 ## Required acceptance coverage
