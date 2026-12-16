@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fetchMyBookingsWithEvents } from './api.js';
 import { formatDateTime, formatMoney, isCancellable, shortId, ticketStatusLabel } from './format.js';
 
 const now = new Date('2030-01-01T12:00:00.000Z');
@@ -15,6 +16,23 @@ test('booking amounts use EGP piasters and missing dates remain unavailable', ()
   assert.equal(formatMoney(undefined), '—');
   assert.equal(formatDateTime(undefined), '—');
   assert.equal(formatDateTime('invalid-date'), '—');
+});
+
+test('booking dates survive event loading and use local date and time formatting', async () => {
+  const createdAt = '2029-12-20T14:05:00.000Z';
+  const cancelledAt = '2029-12-21T17:30:00.000Z';
+  const event = { id: 'e1', startsAt: '2030-01-02T12:00:00.000Z' };
+  const items = [
+    { id: 'b1', eventId: event.id, status: 'cancelled', createdAt, cancelledAt },
+    { id: 'b2', eventId: event.id, status: 'confirmed', createdAt: null, cancelledAt: null },
+  ];
+  const [cancelled, legacy] = await fetchMyBookingsWithEvents(async (path) =>
+    path === '/api/bookings/my' ? { items } : event
+  );
+  const local = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  assert.equal(formatDateTime(cancelled.createdAt), local.format(new Date(createdAt)));
+  assert.equal(formatDateTime(cancelled.cancelledAt), local.format(new Date(cancelledAt)));
+  assert.equal(formatDateTime(legacy.createdAt), '—');
 });
 
 test('ticket status labels distinguish issued, used and cancelled tickets', () => {
