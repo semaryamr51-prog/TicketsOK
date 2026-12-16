@@ -8,6 +8,15 @@ import { Ticket } from '../../models/Ticket.js';
 import { TicketType } from '../../models/TicketType.js';
 
 import { AppError, asyncHandler } from '../../shared/errors.js';
+
+function bookingTimestamps(booking) {
+  return {
+    createdAt: booking.createdAt ?? null,
+    updatedAt: booking.updatedAt ?? null,
+    cancelledAt: booking.cancelledAt ?? null
+  };
+}
+
 async function fencePublishedEvent(event, session) {
   const { matchedCount } = await Event.updateOne(
     { _id: event._id, status: 'published' },
@@ -129,6 +138,7 @@ export const createBooking = asyncHandler(async (req, res) => {
     totalPiasters: result.booking.totalPiasters,
     status: result.booking.status,
     checkoutMethod: result.booking.checkoutMethod,
+    ...bookingTimestamps(result.booking),
     tickets: result.tickets.map((ticket) => ({
       id: String(ticket._id),
       bookingId: String(ticket.bookingId),
@@ -174,6 +184,7 @@ export const getMyBookings = asyncHandler(async (req, res) => {
     totalPiasters: booking.totalPiasters,
     status: booking.status,
     checkoutMethod: booking.checkoutMethod,
+    ...bookingTimestamps(booking),
     tickets: ticketsByBooking.get(String(booking._id)) || []
   }));
 
@@ -238,6 +249,7 @@ export const getEventBookings = asyncHandler(async (req, res) => {
     totalPiasters: booking.totalPiasters,
     status: booking.status,
     checkoutMethod: booking.checkoutMethod,
+    ...bookingTimestamps(booking),
 
     attendee: booking.attendeeId
       ? {
@@ -378,7 +390,7 @@ export const cancelBooking = asyncHandler(async (req, res) => {
     unitPricePiasters: result.unitPricePiasters,
     totalPiasters: result.totalPiasters,
     status: result.status,
-    cancelledAt: result.cancelledAt,
+    ...bookingTimestamps(result),
     checkoutMethod: result.checkoutMethod
   });
 });
