@@ -96,7 +96,6 @@ The recorded Node 22 baseline is **191 passing tests** and both production build
 ## Team development
 
 - Backend-first work assignments: `docs/TEAM_START.md`.
-- API documentation ownership: M1 documents Auth APIs, M2 documents Events/Ticket Types/QR and coordinates documentation, M3 documents Discovery APIs, M4 documents Booking/Check-in APIs, and M5 documents Feedback/AI APIs.
+- Follow the [Postman assignments](README.md#api-documentation). M1 documents authentication, M3 covers discovery, M4 covers bookings and check-in, and M5 covers feedback and AI. M2 documents events, ticket types and QR and consolidates the collection.
 - Database design: `docs/database-schema/ERD.md`.
-- Feature PRs target `integration`, with a reviewed final release merge into `main`.
-- Actual existing M4 branch: `feature/m4-booking`.
+- Backend PRs target `integration`. Frontend PRs go through `frontend-integration` first. Follow the [review process](GITHUB_SETUP.md) before promoting a release to `main`.

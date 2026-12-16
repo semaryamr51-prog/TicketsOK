@@ -8,13 +8,14 @@ The Tickets OK repository already exists at `https://github.com/semaryamr51-prog
 |---|---|
 | M1 shared foundation | `feature/m1-foundation` |
 | M2 organizer and QR | `feature/m2-organizer` |
-| M3 attendee discovery and booking UI | `feature/m3-attendee` |
+| M3 event discovery backend | `feature/m3-attendee` |
 | M4 booking/check-in backend | `feature/m4-booking` |
 | M5 feedback and AI | `feature/m5-feedback-ai` |
+| Reviewed frontend changes | `frontend-integration` |
 | Reviewed cross-module merge | `integration` |
 | Approved release baseline | `main` |
 
-The actual M4 branch on GitHub is `feature/m4-booking`; keep that name even though historical project plans used another variation. Ownership is determined by the agreed team plan, not by the branch label.
+M4 used `feature/m4-booking` for the booking backend and `feature/m4-booking-qr` for the booking and QR frontend. See the [team handoff](docs/TEAM_START.md) for module ownership.
 
 ## Before starting work
 
@@ -46,10 +47,11 @@ Choose the actual paths you changed for each commit. Review `git diff --cached` 
 
 ## Pull requests and integration
 
-- Open feature PRs with **base = `integration`** and **compare = the member's feature branch**.
+- Open backend PRs from the member's feature branch into `integration`. Review frontend changes in `frontend-integration` and open a PR from there into `integration`.
 - Describe changed APIs, affected modules, tests and any contract differences. Ask another team member to review before merging.
-- M1 coordinates shared-model updates and backend integration. M1 documents Auth APIs, M2 documents Events/Ticket Types/QR and coordinates documentation, M3 documents Discovery APIs, M4 documents Booking/Check-in APIs, and M5 documents Feedback/AI APIs. Resolve incompatible changes with the affected owners before integration.
-- Complete and test all members' backend modules first. Then build and integrate Phase 2 frontend modules.
+- M1 coordinates shared-model updates and integration. Resolve incompatible changes with the affected owners before merging.
+- Each member documents their [assigned APIs](README.md#api-documentation) in Postman. M1 covers authentication and JWT conventions. M2 documents events, ticket types and QR, coordinates reviews of the collections and consolidates them on `api-documentation` based on `integration`.
+- Verify backend contracts before integrating dependent screens. Require passing tests and both frontend builds in CI before promotion.
 - After full end-to-end QA and documentation review, the team merges the approved `integration` release into `main` and M1 coordinates deployment.
 
 ## Synchronize local branches after an approved merge
