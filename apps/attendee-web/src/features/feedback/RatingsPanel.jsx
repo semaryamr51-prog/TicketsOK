@@ -24,11 +24,11 @@ export default function RatingsPanel({ eventId, onChange }) {
 
   const stats = ratingStats(ratings.items);
   const own = findOwnRating(ratings.items, user?.id);
-  const canRate = user?.role === 'attendee' && !own;
+  const canRate = user?.role === 'attendee' && ratings.status === 'ready' && !own;
 
   async function submit(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !canRate) return;
     const problem = validateScore(score);
     if (problem) {
       setError(problem);
@@ -62,7 +62,7 @@ export default function RatingsPanel({ eventId, onChange }) {
           <button type="button" className="fb-link" onClick={ratings.reload}>Try again</button>
         </div>
       )}
-      {ratings.status === 'ready' && stats.count === 0 && <p className="fb-muted">No ratings yet. Be the first to rate this event.</p>}
+      {ratings.status === 'ready' && stats.count === 0 && <p className="fb-muted">No ratings yet.{user?.role === 'attendee' && ' Be the first to rate this event.'}</p>}
       {stats.count > 0 && (
         <div className="fb-summary-row">
           <strong className="fb-average">{stats.average.toFixed(1)}</strong>

@@ -11,12 +11,12 @@ export default function CommentsPanel({ eventId, onChange }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const canComment = user?.role === 'attendee';
+  const canComment = user?.role === 'attendee' && Boolean(eventId);
   const length = text.trim().length;
 
   async function submit(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !canComment) return;
     const problem = validateComment(text);
     if (problem) {
       setError(problem);

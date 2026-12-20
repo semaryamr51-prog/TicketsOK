@@ -26,12 +26,12 @@ export default function CommentSummary({ eventId }) {
       if (result?.eventId && String(result.eventId) !== String(eventId)) throw Object.assign(new Error('The summary belongs to another event.'), { status: 500 });
       setState({ status: result?.commentCount > 0 && result?.summary ? 'ready' : 'empty', result, error: null });
     } catch (error) {
-      if (error?.name === 'AbortError') return;
+      if (controller.signal.aborted || error?.name === 'AbortError') return;
       setState({ status: 'error', result: null, error });
     }
   }
 
-  if (user?.role !== 'attendee') return null;
+  if (user?.role !== 'attendee' || !eventId) return null;
 
   return (
     <section className="fb-card fb-ai" aria-labelledby={`fb-ai-${eventId}`} aria-busy={state.status === 'loading'}>

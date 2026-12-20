@@ -13,7 +13,7 @@ export default function FlagOrganizer({ eventId, organizerId, bookingId, onSubmi
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
-  if (user?.role !== 'attendee' || !organizerId) return null;
+  if (user?.role !== 'attendee' || !eventId || !organizerId) return null;
 
   function close() {
     setOpen(false);

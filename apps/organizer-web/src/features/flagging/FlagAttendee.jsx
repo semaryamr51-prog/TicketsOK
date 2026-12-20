@@ -52,7 +52,7 @@ export default function FlagAttendee({ eventId, bookingId, attendeeId, attendeeN
   return (
     <form className="fa-box" onSubmit={submit} noValidate aria-label={`Flag ${who} as a no-show`}>
       <p className="fa-title">Flag {who} as a no-show?</p>
-      <p className="fa-muted">The server checks that the event has started and that none of this attendee's tickets were checked in. If the rules are not met, the flag is refused.</p>
+      <p className="fa-muted">You can report a no-show after the event starts if the attendee has not checked in. Cancelled events are not eligible.</p>
       <label className="fa-label" htmlFor={fieldId}>Explanation (optional)</label>
       <textarea
         id={fieldId}
