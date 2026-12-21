@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { Booking, Event, Ticket, TicketType, User } from '../../models/index.js';
+import { Booking, Event, Ticket } from '../../models/index.js';
 import { authenticate, requireRole } from '../../shared/auth.js';
 import { AppError, asyncHandler } from '../../shared/errors.js';
 import { createQrPayload, verifyQrPayload, QR_VERSION } from './service.js';
@@ -27,22 +27,17 @@ qrRouter.get('/qr/tickets/:ticketCode', authenticate, requireRole('attendee'), a
   });
 }));
 
-qrRouter.post('/qr/resolve', authenticate, scanLimiter, requireRole('organizer'), asyncHandler(async (req, res) => {
+qrRouter.post('/qr/resolve', scanLimiter, authenticate, requireRole('organizer'), asyncHandler(async (req, res) => {
   const ticketCode = verifyQrPayload(req.body?.payload);
   const ticket = await Ticket.findOne({ ticketCode });
   if (!ticket) throw new AppError(404, 'TICKET_NOT_FOUND', 'Ticket not found');
   const event = await Event.findOne({ _id: ticket.eventId, organizerId: req.user._id });
   if (!event) throw new AppError(403, 'FORBIDDEN', 'Ticket does not belong to one of your events');
-  const booking = await Booking.findById(ticket.bookingId);
-  const attendee = booking ? await User.findById(booking.attendeeId) : null;
-  const ticketType = await TicketType.findById(ticket.ticketTypeId);
   res.json({
     ticketCode,
     ticketId: String(ticket._id),
     eventId: String(event._id),
     ticketStatus: ticket.status,
     eventStatus: event.status,
-    attendeeName: attendee?.fullName || '',
-    ticketTypeName: ticketType?.name || '',
   });
 }));

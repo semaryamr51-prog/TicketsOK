@@ -42,7 +42,7 @@ function TypeItem({ eventId, type, disabled, onChanged }) {
 
   async function save(submitEvent) {
     submitEvent.preventDefault();
-    if (busy) return;
+    if (busy || disabled) return;
     setServerError(null);
     const { errors: found, value } = validateTicketTypeForm(values, { soldCount: type.soldCount });
     setErrors(found);
@@ -67,7 +67,7 @@ function TypeItem({ eventId, type, disabled, onChanged }) {
     }
   }
 
-  if (editing) {
+  if (editing && !disabled) {
     return (
       <li className="org-card org-type">
         <form onSubmit={save} noValidate>
@@ -109,7 +109,7 @@ export default function TicketTypes({ event, onChanged }) {
 
   async function add(submitEvent) {
     submitEvent.preventDefault();
-    if (busy) return;
+    if (busy || disabled) return;
     setServerError(null);
     const { errors: found, value } = validateTicketTypeForm(values);
     setErrors(found);
@@ -133,7 +133,7 @@ export default function TicketTypes({ event, onChanged }) {
         <h3 id="org-types-title">Ticket types</h3>
         {!disabled && !open && <button type="button" className="org-btn org-btn-primary org-btn-small" onClick={() => setOpen(true)}>Add ticket type</button>}
       </div>
-      <p className="org-muted">Remaining counts are for display only. The server decides stock when someone books.</p>
+      <p className="org-muted">Availability can change as attendees book.</p>
 
       {open && !disabled && (
         <form className="org-card" onSubmit={add} noValidate>

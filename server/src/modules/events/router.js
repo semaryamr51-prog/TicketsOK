@@ -50,7 +50,7 @@ eventsRouter.post('/events', ...organizerOnly, asyncHandler(async (req, res) => 
 }));
 
 eventsRouter.get('/organizer/events', ...organizerOnly, asyncHandler(async (req, res) => {
-  const events = await Event.find({ organizerId: req.user._id }).sort({ startsAt: 1 });
+  const events = await Event.find({ organizerId: req.user._id }).sort({ startsAt: -1 });
   const types = await TicketType.find({ eventId: { $in: events.map((e) => e._id) } }).sort({ createdAt: 1 });
   const byEvent = new Map();
   for (const t of types) {
