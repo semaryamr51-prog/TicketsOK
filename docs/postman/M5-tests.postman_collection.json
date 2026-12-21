@@ -1,0 +1,1753 @@
+{
+  "info": {
+    "name": "Tickets OK - M5 live API tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Runs Member 5's endpoints (ratings, comments, flags, no-show, AI summary) against the live backend with disposable test data, and collects sanitized real responses for the API documentation. Run the whole collection in order with the Runner. It pauses about 3 minutes before the no-show success test."
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.info.requestName.startsWith('S1 ')) { pm.collectionVariables.set('m5Evidence', '[]'); pm.collectionVariables.unset('runId'); }"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const name = pm.info.requestName;",
+          "if (!name.startsWith('Z ')) {",
+          "  const hide = (value, key) => {",
+          "    if (Array.isArray(value)) return value.map((v) => hide(v));",
+          "    if (value && typeof value === 'object') { const out = {}; for (const k of Object.keys(value)) out[k] = hide(value[k], k); return out; }",
+          "    if (typeof value !== 'string') return value;",
+          "    if (key === 'accessToken' || key === 'password') return '<redacted>';",
+          "    if (key === 'email') return value.replace(/^[^@]+/, 'm5.test');",
+          "    if (key === 'ticketCode') return value.slice(0, 6) + '...';",
+          "    if (key === 'text' && value.length > 200) return '<' + value.length + ' characters>';",
+          "    return value;",
+          "  };",
+          "  let requestBody = null;",
+          "  if (pm.request.body && pm.request.body.raw) {",
+          "    try { requestBody = hide(JSON.parse(pm.variables.replaceIn(pm.request.body.raw))); } catch (e) { requestBody = '<not JSON>'; }",
+          "  }",
+          "  let responseBody;",
+          "  try { responseBody = hide(pm.response.json()); } catch (e) { responseBody = pm.response.text().slice(0, 300); }",
+          "  const header = pm.variables.replaceIn(pm.request.headers.get('Authorization') || '');",
+          "  const roles = { organizerToken: 'organizer', otherOrganizerToken: 'second organizer', attendeeToken: 'attendee', attendee2Token: 'second attendee' };",
+          "  let auth = 'none (public)';",
+          "  for (const key of Object.keys(roles)) if (header && header === 'Bearer ' + pm.collectionVariables.get(key)) auth = 'Bearer token of the ' + roles[key];",
+          "  const log = JSON.parse(pm.collectionVariables.get('m5Evidence') || '[]');",
+          "  log.push({ step: name, method: pm.request.method, path: pm.request.url.getPath(), auth, requestBody, status: pm.response.code, responseBody, timeMs: pm.response.responseTime, at: new Date().toISOString() });",
+          "  pm.collectionVariables.set('m5Evidence', JSON.stringify(log));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://ticketsok-api.vercel.app"
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Setup (test data)",
+      "item": [
+        {
+          "name": "S1 Register test organizer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Setup only (M1 endpoint): creates a disposable organizer test account for this run.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"M5 Test organizer\",\n  \"email\": \"m5.organizer.{{runId}}@example.com\",\n  \"password\": \"M5-test-pass-2026\",\n  \"role\": \"organizer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('runId')) pm.collectionVariables.set('runId', String(Date.now()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set('organizerToken', d.accessToken);",
+                  "pm.collectionVariables.set('organizerId', d.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S2 Register second test organizer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Setup only (M1 endpoint): creates a disposable organizer test account for this run.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"M5 Test organizer2\",\n  \"email\": \"m5.organizer2.{{runId}}@example.com\",\n  \"password\": \"M5-test-pass-2026\",\n  \"role\": \"organizer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('runId')) pm.collectionVariables.set('runId', String(Date.now()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set('otherOrganizerToken', d.accessToken);",
+                  "pm.collectionVariables.set('otherOrganizerId', d.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S3 Register test attendee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Setup only (M1 endpoint): creates a disposable attendee test account for this run.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"M5 Test attendee\",\n  \"email\": \"m5.attendee.{{runId}}@example.com\",\n  \"password\": \"M5-test-pass-2026\",\n  \"role\": \"attendee\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('runId')) pm.collectionVariables.set('runId', String(Date.now()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set('attendeeToken', d.accessToken);",
+                  "pm.collectionVariables.set('attendeeId', d.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S4 Register second test attendee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Setup only (M1 endpoint): creates a disposable attendee test account for this run.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"M5 Test attendee2\",\n  \"email\": \"m5.attendee2.{{runId}}@example.com\",\n  \"password\": \"M5-test-pass-2026\",\n  \"role\": \"attendee\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('runId')) pm.collectionVariables.set('runId', String(Date.now()));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set('attendee2Token', d.accessToken);",
+                  "pm.collectionVariables.set('attendee2Id', d.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S5 Create test event starting in 3 minutes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events",
+            "description": "Setup only (M2 endpoint). Starts 3 minutes from now so the no-show rule can be tested before and after the start.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"M5 API test event {{runId}}\",\n  \"description\": \"Disposable event for Member 5 API documentation tests.\",\n  \"category\": \"Testing\",\n  \"startsAt\": \"{{eventStartsAt}}\",\n  \"venue\": \"Online test venue\",\n  \"imageUrl\": \"https://picsum.photos/800/400\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('eventStartsAt', new Date(Date.now() + 180000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set('eventId', d.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S6 Add ticket type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ticket-types",
+            "description": "Setup only (M2 endpoint).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"General\",\n  \"pricePiasters\": 10000,\n  \"capacity\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('ticketTypeId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S7 Create second event with no comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events",
+            "description": "Setup only (M2 endpoint). Used for the empty-summary and rate-limit tests.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"M5 empty test event {{runId}}\",\n  \"description\": \"Disposable event that never receives comments.\",\n  \"category\": \"Testing\",\n  \"startsAt\": \"2027-06-01T18:00:00Z\",\n  \"venue\": \"Online test venue\",\n  \"imageUrl\": \"https://picsum.photos/800/400\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('emptyEventId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S8 Test attendee books the event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bookings",
+            "description": "Setup only (M4 endpoint).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"ticketTypeId\": \"{{ticketTypeId}}\",\n  \"quantity\": 1,\n  \"simulatedCheckoutAccepted\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('bookingId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S9 Second attendee books the event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendee2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bookings",
+            "description": "Setup only (M4 endpoint).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"ticketTypeId\": \"{{ticketTypeId}}\",\n  \"quantity\": 1,\n  \"simulatedCheckoutAccepted\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set('booking2Id', d.id);",
+                  "pm.collectionVariables.set('ticket2Code', d.tickets[0].ticketCode);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "S10 Organizer checks in the second attendee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/tickets/check-in",
+            "description": "Setup only (M4 endpoint). Makes the second attendee a checked-in attendee.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticketCode\": \"{{ticket2Code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Ratings",
+      "item": [
+        {
+          "name": "R1 List ratings (empty)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No ratings yet', () => pm.expect(pm.response.json().items).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R2 Rate event as attendee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Score saved', () => pm.expect(pm.response.json().score).to.eql(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R3 Rate the same event again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Error code is CONFLICT', () => pm.expect(pm.response.json().error.code).to.eql('CONFLICT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R4 Rate with score 6",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendee2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R5 Rate as organizer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R6 Rate without login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error code is UNAUTHENTICATED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R7 Rate with an unknown field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendee2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"score\": 4,\n  \"extra\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R8 List ratings (with data)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/ratings",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('One rating', () => pm.expect(pm.response.json().items.length).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R9 List ratings of unknown event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/000000000000000000000000/ratings",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error code is EVENT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('EVENT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R10 List ratings with malformed event id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/not-an-id/ratings",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Comments",
+      "item": [
+        {
+          "name": "C1 List comments (empty)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No comments yet', () => pm.expect(pm.response.json().items).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C2 Add comment 1",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"The lineup was amazing and the sound quality was excellent.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C3 Add comment 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendee2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Great music, but the queue at the entrance took almost an hour.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C4 Add comment 3",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Staff were friendly and helpful.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C5 Add comment 4",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendee2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"The entrance line was too slow, they need more gates.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C6 Add comment 5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Loved the atmosphere, would definitely come again.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C7 Add empty comment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C8 Add comment over 2000 characters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"{{longText}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('longText', 'x'.repeat(2001));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C9 Add comment as organizer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Organizer comment\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "C10 List comments (with data)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Five comments, oldest first', () => pm.expect(pm.response.json().items.length).to.eql(5));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 AI summary",
+      "item": [
+        {
+          "name": "A1 Summarize event with no comments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{emptyEventId}}/comments/summary",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Empty summary, AI not called', () => { pm.expect(d.commentCount).to.eql(0); pm.expect(d.provider).to.eql('none'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A2 Summarize event comments (AI)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments/summary",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Real summary for this event', () => { pm.expect(d.eventId).to.eql(pm.collectionVariables.get('eventId')); pm.expect(d.commentCount).to.eql(5); pm.expect(d.summary).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A3 Summarize as organizer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments/summary",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A4 Summarize without login",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/{{eventId}}/comments/summary",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error code is UNAUTHENTICATED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A5 Summarize unknown event",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendee2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/000000000000000000000000/comments/summary",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error code is EVENT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('EVENT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 Attendee reports",
+      "item": [
+        {
+          "name": "F1 Attendee reports organizer (misrepresented)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{organizerId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"bookingId\": \"{{bookingId}}\",\n  \"direction\": \"attendee_to_organizer\",\n  \"reason\": \"misrepresented_event\",\n  \"details\": \"The venue shown on the page was different from the real one.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Saved as attendee report', () => pm.expect(pm.response.json().direction).to.eql('attendee_to_organizer'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F2 Attendee report without details",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{organizerId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"attendee_to_organizer\",\n  \"reason\": \"cancelled_without_notice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F3 Attendee uses the no_show reason",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{organizerId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\",\n  \"details\": \"Trying a reason attendees cannot use.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F4 Attendee reports someone who is not the organizer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendeeToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{attendee2Id}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"attendee_to_organizer\",\n  \"reason\": \"misrepresented_event\",\n  \"details\": \"Reporting the wrong person.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "F5 Report without login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{organizerId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"direction\": \"attendee_to_organizer\",\n  \"reason\": \"misrepresented_event\",\n  \"details\": \"No token.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error code is UNAUTHENTICATED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 No-show",
+      "item": [
+        {
+          "name": "N1 No-show before the event starts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{attendeeId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"bookingId\": \"{{bookingId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\",\n  \"details\": \"Did not arrive at the event.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Error code is NO_SHOW_NOT_ELIGIBLE', () => pm.expect(pm.response.json().error.code).to.eql('NO_SHOW_NOT_ELIGIBLE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "N2 No-show by a different organizer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{otherOrganizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{attendeeId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"bookingId\": \"{{bookingId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\",\n  \"details\": \"Did not arrive at the event.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "N3 No-show after the event starts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "Waits until the test event has started (about 3 minutes after S5), then flags the attendee who did not check in.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{attendeeId}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"bookingId\": \"{{bookingId}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\",\n  \"details\": \"Did not arrive at the event.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const waitMs = new Date(pm.collectionVariables.get('eventStartsAt')).getTime() + 5000 - Date.now();",
+                  "if (waitMs > 0) {",
+                  "  console.log('Waiting ' + Math.ceil(waitMs / 1000) + ' seconds for the test event to start...');",
+                  "  setTimeout(() => {}, waitMs);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Saved as no-show', () => pm.expect(pm.response.json().reason).to.eql('no_show'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "N4 No-show for a checked-in attendee",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{organizerToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/flags",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reportedUserId\": \"{{attendee2Id}}\",\n  \"eventId\": \"{{eventId}}\",\n  \"bookingId\": \"{{booking2Id}}\",\n  \"direction\": \"organizer_to_attendee\",\n  \"reason\": \"no_show\",\n  \"details\": \"Did not arrive at the event.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Error code is NO_SHOW_NOT_ELIGIBLE', () => pm.expect(pm.response.json().error.code).to.eql('NO_SHOW_NOT_ELIGIBLE'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 Rate limit",
+      "item": [
+        {
+          "name": "L1 Summary rate limit (11th request in a minute)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{attendee2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events/{{emptyEventId}}/comments/summary",
+            "description": "Sends 10 quick summary requests on the event with no comments (the AI is not called), then this request should be refused with 429."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const url = pm.collectionVariables.get('baseUrl') + '/api/events/' + pm.collectionVariables.get('emptyEventId') + '/comments/summary';",
+                  "const header = { Authorization: 'Bearer ' + pm.collectionVariables.get('attendee2Token') };",
+                  "let sent = 0;",
+                  "const fire = () => {",
+                  "  if (sent >= 10) return;",
+                  "  sent += 1;",
+                  "  pm.sendRequest({ url, method: 'GET', header }, () => fire());",
+                  "};",
+                  "fire();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 429', () => pm.response.to.have.status(429));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 Evidence",
+      "item": [
+        {
+          "name": "Z Show evidence (open Visualize)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const log = JSON.parse(pm.collectionVariables.get('m5Evidence') || '[]');",
+                  "const text = JSON.stringify(log, null, 2);",
+                  "pm.visualizer.set(`<p style=\"font-family:sans-serif\">Click inside the box, press Ctrl+A then Ctrl+C, and paste it into a text file named m5-evidence.txt.</p><textarea style=\"width:100%;height:600px;font-family:monospace\">{{text}}</textarea>`, { text });",
+                  "pm.test('Evidence collected', () => pm.expect(log.length).to.be.above(30));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
