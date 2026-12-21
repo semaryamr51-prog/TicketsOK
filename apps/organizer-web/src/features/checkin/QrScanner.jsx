@@ -10,7 +10,7 @@ const RESULT_DURATION_MS = 3000;
 const CLEAR_AFTER_MISSES = 3;
 const MAX_HISTORY = 8;
 const rejectionTitles = {
-  TICKET_ALREADY_USED: 'Already used',
+  TICKET_ALREADY_USED: 'Already Used',
   INVALID_QR: 'Invalid QR',
   FORBIDDEN: 'Unauthorized',
 };
